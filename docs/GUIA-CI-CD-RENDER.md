@@ -3,7 +3,7 @@
 ## Qué sucede con un cambio local
 
 1. Guardas tus cambios en un commit y lo envías a GitHub. Si trabajas en otra rama, abre un pull request hacia `main`.
-2. GitHub Actions construye los cuatro Dockerfiles y levanta los servicios junto con sus bases de datos temporales. Comprueba el arranque, crea el rol `CLIENTE` y consulta las rutas HTTP de cada aplicación.
+2. GitHub Actions construye las imágenes de las cuatro aplicaciones y del gateway, levanta los servicios con bases de datos temporales, crea el rol `CLIENTE` y consulta las rutas HTTP de cada aplicación a través del gateway.
 3. Una vez conectado el repositorio a Render, un push o merge a `main` permite desplegar los servicios afectados cuando GitHub aprueba las comprobaciones. Los servicios ignoran las ramas de los pull requests. [Despliegues y comprobaciones de CI en Render](https://render.com/docs/deploys#integrating-with-ci)
 
 Los contenedores de CI se eliminan al finalizar el trabajo. Los archivos `.env` y los cambios que siguen en tu equipo se quedan en el entorno local.
