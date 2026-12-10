@@ -78,6 +78,36 @@ jobs:
         env:
           COMPOSE_ENV_FILE: .env.example
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      # Login throttle: the users service allows 5 logins per minute per client
+      # IP and then blocks that IP for 60 seconds. Budget on this runner:
+      # verify-seed 1 login, acceptance suite 3 logins, Postman collection 4
+      # logins plus a last folder that trips the 429 block on purpose. The
+      # suites therefore run one after the other, with a pause long enough for
+      # the one-minute window to reset before the collection starts.
+      - name: Run the end-to-end acceptance scenario
+        run: npx nx run e2e:e2e --skip-nx-cache
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8088
+          NX_NO_CLOUD: "true"
+          NX_DAEMON: "false"
+
+      - name: Wait for the login throttle window to reset
+        run: sleep 61
+
+      - name: Run the Postman collection
+        run: >-
+          npx --yes newman@6 run docs/postman/secure-shop.postman_collection.json
+          --env-var baseUrl=http://127.0.0.1:8088
+
       - name: Check HTTP endpoints through the gateway
         run: |
           curl --fail --silent --show-error --max-time 15 http://localhost:8088/ping
