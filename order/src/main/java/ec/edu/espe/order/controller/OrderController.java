@@ -2,7 +2,9 @@ package ec.edu.espe.order.controller;
 
 import ec.edu.espe.order.dto.CreateOrderRequest;
 import ec.edu.espe.order.dto.OrderResponse;
+import ec.edu.espe.order.security.AuthenticatedUser;
 import ec.edu.espe.order.service.OrderService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -20,8 +22,9 @@ public class OrderController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public OrderResponse create(@Valid @RequestBody CreateOrderRequest request) {
-        return service.create(request);
+    public OrderResponse create(@AuthenticationPrincipal AuthenticatedUser caller,
+                                @Valid @RequestBody CreateOrderRequest request) {
+        return service.create(caller.userId(), request);
     }
 
     @GetMapping

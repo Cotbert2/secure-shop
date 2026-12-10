@@ -8,7 +8,7 @@ import org.springframework.data.domain.Pageable;
 import java.util.UUID;
 
 public interface OrderService {
-    OrderResponse create(CreateOrderRequest request);
+    OrderResponse create(UUID ownerId, CreateOrderRequest request);
     Page<OrderResponse> findAll(Pageable pageable);
     Page<OrderResponse> findByUser(UUID userId, Pageable pageable);
     OrderResponse findById(UUID id);

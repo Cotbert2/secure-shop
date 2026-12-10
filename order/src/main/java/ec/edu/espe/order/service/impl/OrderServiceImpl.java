@@ -31,14 +31,13 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public OrderResponse create(CreateOrderRequest request) {
+    public OrderResponse create(UUID ownerId, CreateOrderRequest request) {
 
         validateDistinctProducts(request.getItems());
 
         Order order = new Order();
 
-        //validar el id del usuario
-        order.setUserId(request.getUserId());
+        order.setUserId(ownerId);
         order.setObservations(request.getObservations());
 
         for (CreateOrderItemRequest item : request.getItems()) {

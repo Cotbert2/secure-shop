@@ -29,9 +29,9 @@ import org.springframework.test.web.servlet.MockMvc;
 class OrderCreationAuthorizationTests {
 
 	private static final String BODY = """
-			{"userId":"%s","observations":"x","items":[
+			{"observations":"x","items":[
 			{"productId":"%s","productSku":"SKU-1","productName":"Mouse","unitPrice":12.50,"quantity":2}]}
-			""".formatted(UUID.randomUUID(), UUID.randomUUID());
+			""".formatted(UUID.randomUUID());
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -50,7 +50,7 @@ class OrderCreationAuthorizationTests {
 	@Test
 	void clienteCanCreateOrders() throws Exception {
 		UsersServiceStub.expectUser(usersServer, "cliente", UUID.randomUUID(), "CLIENTE");
-		when(orderService.create(any(CreateOrderRequest.class))).thenReturn(OrderResponse.builder().build());
+		when(orderService.create(any(UUID.class), any(CreateOrderRequest.class))).thenReturn(OrderResponse.builder().build());
 
 		mockMvc.perform(post("/api/v1/orders").header("Authorization", "Bearer cliente")
 				.contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -66,7 +66,7 @@ class OrderCreationAuthorizationTests {
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.status").value(403))
 				.andExpect(jsonPath("$.path").value("/api/v1/orders"));
-		verify(orderService, never()).create(any());
+		verify(orderService, never()).create(any(), any());
 	}
 
 	@Test
@@ -77,7 +77,7 @@ class OrderCreationAuthorizationTests {
 				.contentType(MediaType.APPLICATION_JSON).content(BODY))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.status").value(403));
-		verify(orderService, never()).create(any());
+		verify(orderService, never()).create(any(), any());
 	}
 
 }
