@@ -75,6 +75,13 @@ jobs:
         env:
           COMPOSE_ENV_FILE: .env.example
 
+      # Runs from throw-away containers on the compose network, so it spends none
+      # of the runner's login budget described below.
+      - name: Verify the login throttle is per client behind the gateway
+        run: scripts/verify-login-throttle.sh
+        env:
+          COMPOSE_ENV_FILE: .env.example
+
       - name: Verify order_db privilege separation
         run: scripts/verify-order-db-privileges.sh
         env:
@@ -89,15 +96,16 @@ jobs:
       - name: Install workspace dependencies
         run: npm ci
 
-      # Login throttle: the users service allows 5 logins per minute per peer
-      # address and then blocks that address for 60 seconds. Behind the gateway
-      # the peer address is the gateway container for every client, so all
-      # gateway logins share one bucket. The orders seed logs in straight
-      # against users, so it spends none of this budget. Budget on this runner:
-      # verify-seed 1 login, acceptance suite 3 logins, Postman collection 4
-      # logins plus a last folder that trips the 429 block on purpose. The
-      # suites therefore run one after the other, with a pause long enough for
-      # the one-minute window to reset before the collection starts.
+      # Login throttle: the users service allows 5 login requests per minute per
+      # client address and then blocks that address for 60 seconds. The address
+      # is the one the gateway reports (TRUST_PROXY=1), so clients with
+      # different addresses have separate budgets, but every request from this
+      # runner shares one. The orders seed logs in straight against users, so it
+      # spends none of this budget. Budget on this runner: verify-seed 1 login,
+      # acceptance suite 3 logins, Postman collection 4 logins plus a last
+      # folder that trips the 429 block on purpose. The suites therefore run one
+      # after the other, with a pause long enough for the one-minute window to
+      # reset before the collection starts.
       - name: Run the end-to-end acceptance scenario
         run: npx nx run e2e:e2e --skip-nx-cache
         env:
