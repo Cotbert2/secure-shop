@@ -14,7 +14,11 @@
     },
     "test": {
       "executor": "nx:run-commands",
-      "options": { "command": "npm test", "cwd": "ms-users-nestjs" }
+      "options": {
+        "commands": ["npm test", "npm run test:e2e"],
+        "parallel": false,
+        "cwd": "ms-users-nestjs"
+      }
     }
   }
 }
