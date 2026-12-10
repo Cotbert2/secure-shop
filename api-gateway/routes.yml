@@ -31,7 +31,11 @@ http:
 
     frontend:
       entryPoints: [web]
-      rule: PathPrefix(`/`) && !Path(`/api`) && !PathPrefix(`/api/`)
+      # /internal is excluded so it never reaches the frontend either: with no
+      # matching router, Traefik answers 404 itself (contract 2).
+      rule: >-
+        PathPrefix(`/`) && !Path(`/api`) && !PathPrefix(`/api/`) &&
+        !PathRegexp(`^/internal(/|$)`)
       priority: 1
       service: frontend
 

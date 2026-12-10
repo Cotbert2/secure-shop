@@ -58,6 +58,19 @@ assert_health_stub() {
   if [ "$got" = "200" ] && [ -z "$body" ]; then _ok "$desc"; else _fail "$desc" "expected empty 200 from stub /health, got status '$got' body '$body'"; fi
 }
 
+# assert_blocked DESCRIPTION EXPECTED_STATUS METHOD PATH [curl args...]
+# Checks the status and that no stub answered (whoami bodies carry "Name: <stub>").
+assert_blocked() {
+  local desc="$1" expected="$2"; shift 2
+  local resp; resp="$(request "$@")"
+  local got; got="$(status_of "$resp")"
+  if [ "$got" != "$expected" ]; then _fail "$desc" "expected status $expected, got '$got'"; return; fi
+  if printf '%s' "$resp" | tr -d '\r' | grep -q '^Name:'; then
+    _fail "$desc" "request reached a stub: '$(printf '%s' "$resp" | tr -d '\r' | grep '^Name:')'"; return
+  fi
+  _ok "$desc"
+}
+
 # assert_header DESCRIPTION HEADER EXPECTED_VALUE METHOD PATH [curl args...]
 assert_header() {
   local desc="$1" name="$2" expected="$3"; shift 3
