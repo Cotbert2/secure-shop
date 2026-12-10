@@ -73,6 +73,11 @@ jobs:
       - name: Verify seeded accounts and products
         run: scripts/verify-seed.sh http://localhost:8088
 
+      - name: Verify order_db privilege separation
+        run: scripts/verify-order-db-privileges.sh
+        env:
+          COMPOSE_ENV_FILE: .env.example
+
       - name: Check HTTP endpoints through the gateway
         run: |
           curl --fail --silent --show-error --max-time 15 http://localhost:8088/ping

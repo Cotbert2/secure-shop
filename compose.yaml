@@ -45,13 +45,16 @@ services:
     command: ["--log-bin-trust-function-creators=1"]
     environment:
       MYSQL_DATABASE: order_db
-      MYSQL_USER: order_app
-      MYSQL_PASSWORD: ${ORDER_DB_PASSWORD:?Configura ORDER_DB_PASSWORD en .env}
       MYSQL_ROOT_PASSWORD: ${ORDER_DB_ROOT_PASSWORD:?Configura ORDER_DB_ROOT_PASSWORD en .env}
+      # Consumed by order/docker/initdb/01-create-accounts.sh on the first start only.
+      ORDER_APP_PASSWORD: ${ORDER_DB_PASSWORD:?Configura ORDER_DB_PASSWORD en .env}
+      ORDER_MIGRATOR_PASSWORD: ${ORDER_DB_MIGRATOR_PASSWORD:?Configura ORDER_DB_MIGRATOR_PASSWORD en .env}
     volumes:
       - order-data:/var/lib/mysql
+      - ./order/docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      # Connects as order_app over TCP: it only succeeds once the init script has created the account.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$ORDER_APP_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u order_app \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
       interval: 5s
       timeout: 4s
       start_period: 30s
@@ -130,6 +133,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://order-db:3306/order_db?allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: order_app
       SPRING_DATASOURCE_PASSWORD: ${ORDER_DB_PASSWORD:?Configura ORDER_DB_PASSWORD en .env}
+      # Flyway alone connects with the migrator account, which owns the schema.
+      SPRING_FLYWAY_USER: order_migrator
+      SPRING_FLYWAY_PASSWORD: ${ORDER_DB_MIGRATOR_PASSWORD:?Configura ORDER_DB_MIGRATOR_PASSWORD en .env}
       USER_SERVICE_URL: http://users:3001
       PRODUCT_SERVICE_URL: http://products:8000
       USERS_SERVICE_TOKEN: ${USERS_SERVICE_TOKEN:?Configura USERS_SERVICE_TOKEN en .env}
