@@ -14,37 +14,38 @@ http:
         Path(`/api/v1/auth/email-code/verify`) ||
         Path(`/api/v1/users/register`)
       priority: 100
+      middlewares: [rate-limit]
       service: users
 
     users:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/(auth|users|roles|modulos|menus|user-roles)(/|$)`)
       priority: 10
-      middlewares: [auth]
+      middlewares: [rate-limit, auth]
       service: users
 
     products:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/(products|categories|product-categories)(/|$)`)
-      middlewares: [auth]
+      middlewares: [rate-limit, auth]
       service: products
 
     products-health:
       entryPoints: [web]
       rule: Path(`/api/v1/health/products`)
-      middlewares: [products-health-path]
+      middlewares: [rate-limit, products-health-path]
       service: products
 
     orders-health:
       entryPoints: [web]
       rule: Path(`/api/v1/health/orders`)
-      middlewares: [orders-health-path]
+      middlewares: [rate-limit, orders-health-path]
       service: orders
 
     orders:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/orders(/|$)`)
-      middlewares: [auth]
+      middlewares: [rate-limit, auth]
       service: orders
 
     frontend:
@@ -58,6 +59,18 @@ http:
       service: frontend
 
   middlewares:
+    # Per client IP (remote address; X-Forwarded-For is ignored, so it cannot be
+    # spoofed). Demo-sized: 50 requests/s with bursts up to 100. Listed before
+    # auth on every /api router so floods are rejected before any auth call.
+    rate-limit:
+      rateLimit:
+        average: 50
+        period: 1s
+        burst: 100
+        sourceCriterion:
+          ipStrategy:
+            depth: 0
+
     # Edge authentication. The users service validates the bearer token on
     # /api/v1/auth/me; only Authorization is forwarded to it. Backends still
     # validate tokens themselves (defense in depth), so no identity headers are

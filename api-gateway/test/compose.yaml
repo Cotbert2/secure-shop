@@ -16,6 +16,16 @@ services:
 
   # Custom stub: answers the forward-auth call (/api/v1/auth/me) and echoes
   # every other request like whoami. See stubs/users.py.
+  # Same image as `gateway`, but routes.yml is the shipped file with the rate
+  # limit lowered by run.sh (see .generated/). Only the rate limit test uses it.
+  gateway-limited:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    volumes:
+      - ./.generated/routes.limited.yml:/etc/traefik/routes.yml:ro
+    depends_on: [users, products, orders, frontend]
+
   users:
     image: python:3.12-alpine
     restart: "no"
