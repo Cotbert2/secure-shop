@@ -19,7 +19,7 @@ import { User } from '../users/entities/user.entity.js';
 import { UserNotices } from '../users/user-notices.service.js';
 import { UserRole } from './entities/user-role.entity.js';
 import { Role } from '../roles/entities/role.entity.js';
-import { ROLE_EXCLUSIVITY_MESSAGE, violatesRoleExclusivity } from './role-exclusivity.js';
+import { ROLE_EXCLUSIVITY_MESSAGE, isRoleExclusivityViolation, violatesRoleExclusivity } from './role-exclusivity.js';
 
 @Injectable()
 export class UserRolesService {
@@ -59,6 +59,7 @@ export class UserRolesService {
         return manager.findOneByOrFail(UserRole, { userId: dto.userId, roleId: dto.roleId });
       });
     } catch (error) {
+      if (isRoleExclusivityViolation(error)) throw new ConflictException(ROLE_EXCLUSIVITY_MESSAGE);
       if (
         error instanceof QueryFailedError &&
         (
@@ -111,6 +112,7 @@ export class UserRolesService {
         await this.notices.enqueue(manager, email, 'Asignación de rol actualizada');
       });
     } catch (error) {
+      if (isRoleExclusivityViolation(error)) throw new ConflictException(ROLE_EXCLUSIVITY_MESSAGE);
       if (error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23505') {
         throw new ConflictException('El usuario ya posee este rol');
       }
