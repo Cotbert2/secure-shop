@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -11,6 +12,7 @@ from app.schemas.internal import (
     ReservationOut,
     StockFailure,
 )
+from app.services.stock_events import stock_events
 from app.services.stock import InsufficientStock, ProductUnavailable, set_reservation
 
 router = APIRouter(tags=["Internal"])
@@ -29,7 +31,7 @@ def _failure(status_code: int, code: str, error) -> JSONResponse:
         422: {"model": StockFailure},
     },
 )
-def put_reservation(
+async def put_reservation(
     order_id: UUID,
     payload: ReservationIn,
     db: Session = Depends(get_db),
@@ -37,13 +39,16 @@ def put_reservation(
     quantities = {item.productId: item.quantity for item in payload.items}
 
     try:
-        result = set_reservation(db, order_id, quantities)
+        result = await run_in_threadpool(set_reservation, db, order_id, quantities)
     except ProductUnavailable as error:
         return _failure(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "PRODUCT_UNAVAILABLE", error
         )
     except InsufficientStock as error:
         return _failure(status.HTTP_409_CONFLICT, "INSUFFICIENT_STOCK", error)
+
+    # The transaction has committed; only now are the changes visible to others.
+    await stock_events.broadcast(result.changes)
 
     return ReservationOut(
         orderId=order_id,
@@ -56,6 +61,6 @@ def put_reservation(
                 quantity=quantity,
                 stock=stock,
             )
-            for product, quantity, stock in result
+            for product, quantity, stock in result.items
         ],
     )

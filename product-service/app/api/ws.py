@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, st
 
 from app.clients.user_service import validate_user_token
 from app.core.config import settings
+from app.services.stock_events import stock_events
 
 ws_router = APIRouter()
 
@@ -75,6 +76,9 @@ async def stock_socket(websocket: WebSocket) -> None:
 
     await websocket.send_json({"type": "auth.ok"})
 
+    # Only authenticated sockets are ever registered for broadcasts.
+    stock_events.register(websocket)
+
     try:
         # Clients only listen; incoming frames are read to detect disconnects.
         while True:
@@ -83,3 +87,5 @@ async def stock_socket(websocket: WebSocket) -> None:
                 break
     except WebSocketDisconnect:
         pass
+    finally:
+        stock_events.unregister(websocket)
