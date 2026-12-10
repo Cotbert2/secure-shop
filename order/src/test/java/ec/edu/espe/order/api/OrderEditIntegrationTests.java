@@ -44,6 +44,15 @@ class OrderEditIntegrationTests extends AbstractOrderApiTests {
 		return orderId;
 	}
 
+	/** The order still has its single mouse line, its seeded total and its initial version. */
+	private void assertOrderUntouched(UUID orderId, int mouseQuantity) {
+		assertThat(quantitiesOf(orderId)).hasSize(1).containsEntry(mouse.id(), mouseQuantity);
+		assertThat(totalOf(orderId)).isEqualByComparingTo(
+				money(mouse.price()).multiply(java.math.BigDecimal.valueOf(mouseQuantity)));
+		assertThat(jdbc.queryForObject("SELECT version FROM orders WHERE id = ?", Integer.class,
+				orderId.toString())).isZero();
+	}
+
 	private String itemId(UUID orderId, ProductStub product) {
 		return jdbc.queryForObject("SELECT id FROM order_items WHERE order_id = ? AND product_id = ?", String.class,
 				orderId.toString(), product.id().toString());
@@ -118,6 +127,9 @@ class OrderEditIntegrationTests extends AbstractOrderApiTests {
 		asClient(HttpMethod.PATCH, url, "{\"quantity\":0}").andExpect(status().isBadRequest());
 		asClient(HttpMethod.PATCH, url, "{\"quantity\":101}").andExpect(status().isBadRequest());
 		asClient(HttpMethod.PATCH, url, "{\"quantity\":2,\"unitPrice\":\"0.01\"}").andExpect(status().isBadRequest());
+
+		assertThat(reservations).isEmpty();
+		assertOrderUntouched(orderId, 2);
 	}
 
 	// ---- add and remove items ----
@@ -234,6 +246,7 @@ class OrderEditIntegrationTests extends AbstractOrderApiTests {
 		asClient(HttpMethod.PUT, "/api/v1/orders/" + orderId, "{\"items\":[]}").andExpect(status().isBadRequest());
 
 		assertThat(reservations).isEmpty();
+		assertOrderUntouched(orderId, 2);
 	}
 
 	// ---- state and ownership ----
@@ -253,7 +266,7 @@ class OrderEditIntegrationTests extends AbstractOrderApiTests {
 		asClient(HttpMethod.DELETE, itemUrl, null).andExpect(status().isConflict());
 
 		assertThat(reservations).isEmpty();
-		assertThat(quantitiesOf(orderId)).containsEntry(mouse.id(), 2);
+		assertOrderUntouched(orderId, 2);
 	}
 
 	@Test
@@ -273,7 +286,7 @@ class OrderEditIntegrationTests extends AbstractOrderApiTests {
 		call("stranger", HttpMethod.DELETE, itemUrl, null).andExpect(status().isNotFound());
 
 		assertThat(reservations).isEmpty();
-		assertThat(quantitiesOf(orderId)).containsEntry(mouse.id(), 2);
+		assertOrderUntouched(orderId, 2);
 	}
 
 	@Test
@@ -293,6 +306,9 @@ class OrderEditIntegrationTests extends AbstractOrderApiTests {
 			call(token, HttpMethod.PATCH, itemUrl, "{\"quantity\":3}").andExpect(status().isForbidden());
 			call(token, HttpMethod.DELETE, itemUrl, null).andExpect(status().isForbidden());
 		}
+
+		assertThat(reservations).isEmpty();
+		assertOrderUntouched(orderId, 2);
 	}
 
 	@Test

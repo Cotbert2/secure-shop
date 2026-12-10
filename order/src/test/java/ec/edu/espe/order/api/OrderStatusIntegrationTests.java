@@ -86,8 +86,11 @@ class OrderStatusIntegrationTests extends AbstractOrderApiTests {
 		changeStatus("client", orderId, statusBody("CONFIRMED")).andExpect(status().isForbidden());
 		changeStatus("admin", orderId, statusBody("CONFIRMED")).andExpect(status().isForbidden());
 
-		assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE id = ?", String.class,
-				orderId.toString())).isEqualTo("PENDING");
+		assertThat(jdbc.queryForMap("SELECT order_status, updated_by, version FROM orders WHERE id = ?",
+				orderId.toString())).containsEntry("order_status", "PENDING").containsEntry("updated_by", null)
+				.containsEntry("version", 0);
+		assertThat(count("SELECT COUNT(*) FROM order_status_history WHERE order_id = ?", orderId.toString()))
+				.isZero();
 	}
 
 	@Test
@@ -101,6 +104,12 @@ class OrderStatusIntegrationTests extends AbstractOrderApiTests {
 		changeStatus("op", orderId, statusBody("SHIPPED")).andExpect(status().isBadRequest());
 		changeStatus("op", orderId, "{\"status\":\"CONFIRMED\",\"userId\":\"" + operator + "\"}")
 				.andExpect(status().isBadRequest());
+
+		assertThat(jdbc.queryForMap("SELECT order_status, updated_by, version FROM orders WHERE id = ?",
+				orderId.toString())).containsEntry("order_status", "PENDING").containsEntry("updated_by", null)
+				.containsEntry("version", 0);
+		assertThat(count("SELECT COUNT(*) FROM order_status_history WHERE order_id = ?", orderId.toString()))
+				.isZero();
 	}
 
 	@Test
