@@ -1,6 +1,7 @@
 package ec.edu.espe.order.config;
 
 import ec.edu.espe.order.client.HttpClients;
+import ec.edu.espe.order.client.ProductsClient;
 import ec.edu.espe.order.security.UsersClient;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +15,14 @@ public class ClientsConfig {
 	UsersClient usersClient(ClientsProperties properties) {
 		ClientsProperties.Upstream users = properties.users();
 		return new UsersClient(HttpClients.restClient(users.baseUrl(), users.connectTimeout(), users.readTimeout()));
+	}
+
+	@Bean
+	ProductsClient productsClient(ClientsProperties properties) {
+		ClientsProperties.Upstream products = properties.products();
+		return new ProductsClient(
+				HttpClients.restClient(products.baseUrl(), products.connectTimeout(), products.readTimeout()),
+				products.serviceToken());
 	}
 
 }

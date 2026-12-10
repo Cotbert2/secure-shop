@@ -1,6 +1,8 @@
 package ec.edu.espe.order.exception;
 
-import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ec.edu.espe.order.client.UpstreamUnavailableException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -17,9 +19,35 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+
     @ExceptionHandler(BussinessException.class)
     public ResponseEntity<ApiError> business(BussinessException exception, HttpServletRequest request) {
         return response(exception.getStatus(), exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(ProductIssueException.class)
+    public ResponseEntity<ApiError> productIssue(ProductIssueException exception, HttpServletRequest request) {
+        HttpStatus status = exception.getStatus();
+        return ResponseEntity.status(status).body(ApiError.builder()
+                .timestamp(Instant.now())
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(exception.getMessage())
+                .path(request.getRequestURI())
+                .fieldErrors(Map.of())
+                .code(exception.getCode())
+                .productIds(exception.getProductIds())
+                .build());
+    }
+
+    @ExceptionHandler(UpstreamUnavailableException.class)
+    public ResponseEntity<ApiError> upstreamUnavailable(UpstreamUnavailableException exception,
+                                                        HttpServletRequest request) {
+        log.warn("Dependency unavailable: {}", exception.getMessage());
+        return response(HttpStatus.SERVICE_UNAVAILABLE, "Servicio no disponible, intente nuevamente", request,
+                Map.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

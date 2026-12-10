@@ -1,10 +1,13 @@
 package ec.edu.espe.order.exception;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 import lombok.Getter;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Getter
 @Builder
@@ -15,4 +18,8 @@ public class ApiError {
     private final String message;
     private final String path;
     private final Map<String, String> fieldErrors;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private final String code;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private final List<UUID> productIds;
 }

@@ -30,7 +30,7 @@ class OrderCreationAuthorizationTests {
 
 	private static final String BODY = """
 			{"observations":"x","items":[
-			{"productId":"%s","productSku":"SKU-1","productName":"Mouse","unitPrice":12.50,"quantity":2}]}
+			{"productId":"%s","quantity":2}]}
 			""".formatted(UUID.randomUUID());
 
 	@Autowired

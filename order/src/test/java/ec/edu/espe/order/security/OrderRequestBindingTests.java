@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 class OrderRequestBindingTests {
 
 	private static final String ITEM = """
-			{"productId":"%s","productSku":"SKU-1","productName":"Mouse","unitPrice":12.50,"quantity":2}
+			{"productId":"%s","quantity":2}
 			""".formatted(UUID.randomUUID());
 
 	@Autowired
@@ -86,6 +86,23 @@ class OrderRequestBindingTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"items\":[" + item + "]}"))
 				.andExpect(status().isBadRequest());
+
+		verify(orderService, never()).create(any(), any());
+	}
+
+	@Test
+	void clientSuppliedPricesSkusAndNamesAreRejectedWith400() throws Exception {
+		for (String forbidden : new String[] {"\"unitPrice\":0.01", "\"productSku\":\"X\"",
+				"\"productName\":\"Free\""}) {
+			usersServer.reset();
+			UsersServiceStub.expectUser(usersServer, "cliente", callerId, "CLIENTE");
+			String item = ITEM.replace("\"quantity\":2", "\"quantity\":2," + forbidden);
+
+			mockMvc.perform(post("/api/v1/orders").header("Authorization", "Bearer cliente")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"items\":[" + item + "]}"))
+					.andExpect(status().isBadRequest());
+		}
 
 		verify(orderService, never()).create(any(), any());
 	}
