@@ -66,6 +66,8 @@ services:
       GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
       DEMO_ACCESS_CODE: ${DEMO_ACCESS_CODE:-}
       EMAIL_MFA_ENABLED: ${EMAIL_MFA_ENABLED:-false}
+      USERS_SERVICE_TOKEN: ${USERS_SERVICE_TOKEN:?Configura USERS_SERVICE_TOKEN en .env}
+      AUTH_ME_RATE_LIMIT_MAX: ${AUTH_ME_RATE_LIMIT_MAX:-1000}
     depends_on:
       users-db:
         condition: service_healthy
@@ -86,6 +88,8 @@ services:
       DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Configura PRODUCT_DB_PASSWORD en .env}
       USER_SERVICE_URL: http://users:3001
       ENABLE_SEED: ${PRODUCT_ENABLE_SEED:-false}
+      PRODUCTS_SERVICE_TOKEN: ${PRODUCTS_SERVICE_TOKEN:?Configura PRODUCTS_SERVICE_TOKEN en .env}
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:${GATEWAY_PORT:-8088},http://127.0.0.1:${GATEWAY_PORT:-8088}}
     depends_on:
       product-db:
         condition: service_healthy
@@ -104,8 +108,16 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://order-db:3306/order_db?allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: order_app
       SPRING_DATASOURCE_PASSWORD: ${ORDER_DB_PASSWORD:?Configura ORDER_DB_PASSWORD en .env}
+      USER_SERVICE_URL: http://users:3001
+      PRODUCT_SERVICE_URL: http://products:8000
+      USERS_SERVICE_TOKEN: ${USERS_SERVICE_TOKEN:?Configura USERS_SERVICE_TOKEN en .env}
+      PRODUCTS_SERVICE_TOKEN: ${PRODUCTS_SERVICE_TOKEN:?Configura PRODUCTS_SERVICE_TOKEN en .env}
     depends_on:
       order-db:
+        condition: service_healthy
+      users:
+        condition: service_healthy
+      products:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/actuator/health"]
