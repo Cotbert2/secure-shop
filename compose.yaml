@@ -82,6 +82,14 @@ services:
       EMAIL_MFA_ENABLED: ${EMAIL_MFA_ENABLED:-false}
       USERS_SERVICE_TOKEN: ${USERS_SERVICE_TOKEN:?Configura USERS_SERVICE_TOKEN en .env}
       AUTH_ME_RATE_LIMIT_MAX: ${AUTH_ME_RATE_LIMIT_MAX:-1000}
+      # Trust exactly one proxy hop: the gateway. Traefik does not trust
+      # client-supplied forwarded headers (no forwardedHeaders.trustedIPs) and
+      # sets X-Forwarded-For to the real client address, so with one hop the
+      # login and /auth/me throttles are keyed per client instead of on the
+      # gateway container shared by everyone. A hop count is used because the
+      # gateway address is assigned by Docker and not stable, and users publishes
+      # no port: its only peers are containers on this network.
+      TRUST_PROXY: "1"
     depends_on:
       users-db:
         condition: service_healthy
@@ -215,10 +223,12 @@ services:
     environment:
       ORDERS_ENABLE_SEED: ${ORDERS_ENABLE_SEED:-true}
       SEED_GATEWAY_URL: http://gateway:8088
-      # Login throttling in users is keyed by the TCP peer address (no TRUST_PROXY).
-      # Through the gateway that address is the gateway container for every client, so
-      # logins made there share ONE bucket (5 per minute). The seed logs in straight
-      # against users on the internal network: its bucket is the seed container's own.
+      # Login throttling in users is keyed by the client address the gateway reports
+      # (TRUST_PROXY=1), so each client has its own bucket (5 login requests per minute).
+      # The seed still logs in straight against users on the internal network (kept:
+      # it is harmless, spends no gateway-side budget and avoids depending on the
+      # gateway being routable): there it has no X-Forwarded-For, so its bucket is
+      # the seed container's own address.
       SEED_AUTH_URL: http://users:3001
     depends_on:
       users-seed:
