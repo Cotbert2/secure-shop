@@ -37,26 +37,18 @@ class OrderStatusHistoryTests extends AbstractDatabaseTests {
 	}
 
 	@Test
-	void statusChangeWithoutActorStoresNullChangedBy() {
-		jdbc.update("UPDATE orders SET order_status = 'CANCELLED' WHERE id = ?", orderId);
-
-		List<Map<String, Object>> rows = history();
-		assertThat(rows).hasSize(1);
-		assertThat(rows.get(0).get("changed_by")).isNull();
-	}
-
-	@Test
 	void updateThatDoesNotChangeTheStatusWritesNoHistory() {
 		jdbc.update("UPDATE orders SET observations = 'fragile', updated_by = ? WHERE id = ?", uuid(), orderId);
-		jdbc.update("UPDATE orders SET order_status = 'PENDING' WHERE id = ?", orderId);
+		jdbc.update("UPDATE orders SET order_status = 'PENDING', updated_by = ? WHERE id = ?", uuid(), orderId);
 
 		assertThat(history()).isEmpty();
 	}
 
 	@Test
 	void everyStatusChangeIsLoggedInOrder() {
-		jdbc.update("UPDATE orders SET order_status = 'CONFIRMED' WHERE id = ?", orderId);
-		jdbc.update("UPDATE orders SET order_status = 'COMPLETED' WHERE id = ?", orderId);
+		String actor = uuid();
+		jdbc.update("UPDATE orders SET order_status = 'CONFIRMED', updated_by = ? WHERE id = ?", actor, orderId);
+		jdbc.update("UPDATE orders SET order_status = 'COMPLETED', updated_by = ? WHERE id = ?", actor, orderId);
 
 		List<Map<String, Object>> rows = history();
 		assertThat(rows).hasSize(2);

@@ -11,11 +11,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 class OrderStatusTransitionTests extends AbstractDatabaseTests {
 
 	private String userId;
+	private String operatorId;
 
 	@BeforeEach
 	void createUser() {
 		userId = uuid();
 		insertUserRef(userId, true, true);
+		operatorId = uuid();
 	}
 
 	private String orderInStatus(String status) {
@@ -33,7 +35,7 @@ class OrderStatusTransitionTests extends AbstractDatabaseTests {
 	@CsvSource({ "PENDING,CONFIRMED", "PENDING,CANCELLED", "CONFIRMED,COMPLETED", "CONFIRMED,CANCELLED" })
 	void allowedTransitionsAreAccepted(String from, String to) {
 		String orderId = orderInStatus(from);
-		jdbc.update("UPDATE orders SET order_status = ? WHERE id = ?", to, orderId);
+		jdbc.update("UPDATE orders SET order_status = ?, updated_by = ? WHERE id = ?", to, operatorId, orderId);
 		assertThat(statusOf(orderId)).isEqualTo(to);
 	}
 
@@ -43,7 +45,8 @@ class OrderStatusTransitionTests extends AbstractDatabaseTests {
 	void forbiddenTransitionsAreRejected(String from, String to) {
 		String orderId = orderInStatus(from);
 		SQLException error = sqlError(
-				() -> jdbc.update("UPDATE orders SET order_status = ? WHERE id = ?", to, orderId));
+				() -> jdbc.update("UPDATE orders SET order_status = ?, updated_by = ? WHERE id = ?", to, operatorId,
+						orderId));
 		assertThat(error.getSQLState()).isEqualTo(SQLSTATE_CUSTOM);
 		assertThat(error.getMessage()).contains(from).contains(to);
 		assertThat(statusOf(orderId)).isEqualTo(from);
@@ -66,6 +69,50 @@ class OrderStatusTransitionTests extends AbstractDatabaseTests {
 				.update("UPDATE orders SET user_id = ?, order_status = 'CONFIRMED' WHERE id = ?", other, orderId));
 		assertThat(error.getSQLState()).isEqualTo(SQLSTATE_CUSTOM);
 		assertThat(statusOf(orderId)).isEqualTo("PENDING");
+	}
+
+	@Test
+	void ownerCannotChangeTheStatusOfTheirOwnOrder() {
+		String orderId = orderInStatus("PENDING");
+		SQLException error = sqlError(() -> jdbc
+				.update("UPDATE orders SET order_status = 'CONFIRMED', updated_by = ? WHERE id = ?", userId, orderId));
+		assertThat(error.getSQLState()).isEqualTo(SQLSTATE_CUSTOM);
+		assertThat(error.getMessage()).contains("owner");
+		assertThat(statusOf(orderId)).isEqualTo("PENDING");
+		assertThat(historyCount(orderId)).isZero();
+	}
+
+	@Test
+	void statusChangeWithoutAnActorIsRejected() {
+		String orderId = orderInStatus("PENDING");
+		SQLException error = sqlError(
+				() -> jdbc.update("UPDATE orders SET order_status = 'CONFIRMED', updated_by = NULL WHERE id = ?", orderId));
+		assertThat(error.getSQLState()).isEqualTo(SQLSTATE_CUSTOM);
+		assertThat(statusOf(orderId)).isEqualTo("PENDING");
+		assertThat(historyCount(orderId)).isZero();
+	}
+
+	@Test
+	void statusChangeByAnotherUserIsAcceptedAndAudited() {
+		String orderId = orderInStatus("PENDING");
+		jdbc.update("UPDATE orders SET order_status = 'CONFIRMED', updated_by = ? WHERE id = ?", operatorId, orderId);
+		assertThat(statusOf(orderId)).isEqualTo("CONFIRMED");
+		assertThat(historyCount(orderId)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("SELECT changed_by FROM order_status_history WHERE order_id = ?",
+				String.class, orderId)).isEqualTo(operatorId);
+	}
+
+	@Test
+	void updatesThatDoNotChangeTheStatusAreNotSubjectToTheOwnerRule() {
+		String orderId = orderInStatus("PENDING");
+		jdbc.update("UPDATE orders SET observations = 'note', updated_by = ? WHERE id = ?", userId, orderId);
+		jdbc.update("UPDATE orders SET deleted_at = NOW(6), updated_by = ? WHERE id = ?", userId, orderId);
+		assertThat(statusOf(orderId)).isEqualTo("PENDING");
+	}
+
+	private int historyCount(String orderId) {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM order_status_history WHERE order_id = ?", Integer.class,
+				orderId);
 	}
 
 }
