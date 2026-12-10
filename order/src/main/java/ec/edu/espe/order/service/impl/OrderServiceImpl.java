@@ -30,12 +30,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 public class OrderServiceImpl implements OrderService {
@@ -78,7 +80,8 @@ public class OrderServiceImpl implements OrderService {
         order.setUserId(ownerId);
         order.setObservations(request.getObservations());
 
-        Map<UUID, ProductInfo> catalog = priceableProducts(request.getItems());
+        Map<UUID, ProductInfo> catalog = priceableProducts(
+                request.getItems().stream().map(CreateOrderItemRequest::getProductId).toList());
 
         for (CreateOrderItemRequest item : request.getItems()) {
             OrderItem orderItem = newItem(item, catalog.get(item.getProductId()));
@@ -129,11 +132,6 @@ public class OrderServiceImpl implements OrderService {
             throw new BussinessException(HttpStatus.NOT_FOUND, "Orden no encontrada");
         }
         return toResponse(order);
-    }
-
-    @Override
-    public OrderResponse replace(UUID id, ReplaceOrderRequest request) {
-        return null;
     }
 
     @Override
@@ -226,19 +224,185 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
+    // ---- editing the items of a pending order ----
+
     @Override
-    public OrderResponse addItem(UUID orderId, CreateOrderItemRequest request) {
-        return null;
+    public OrderResponse replace(AuthenticatedUser caller, UUID id, ReplaceOrderRequest request) {
+        validateDistinctProducts(request.getItems());
+        return edit(caller, id, snapshot -> {
+            Map<UUID, LineState> existing = byProduct(snapshot);
+            List<UUID> unknown = request.getItems().stream().map(CreateOrderItemRequest::getProductId)
+                    .filter(productId -> !existing.containsKey(productId)).toList();
+            Map<UUID, ProductInfo> catalog = unknown.isEmpty() ? Map.of() : priceableProducts(unknown);
+            List<DesiredLine> lines = request.getItems().stream().map(item -> {
+                LineState current = existing.get(item.getProductId());
+                return current == null
+                        ? new DesiredLine(null, item.getProductId(), item.getQuantity(),
+                                catalog.get(item.getProductId()))
+                        : new DesiredLine(current.itemId(), current.productId(), item.getQuantity(), null);
+            }).toList();
+            return new DesiredOrder(request.getObservations(), lines);
+        });
     }
 
     @Override
-    public OrderResponse changeItemQuantity(UUID orderId, UUID itemId, UpdateItemQuantityRequest request) {
-        return null;
+    public OrderResponse addItem(AuthenticatedUser caller, UUID orderId, CreateOrderItemRequest request) {
+        return edit(caller, orderId, snapshot -> {
+            if (byProduct(snapshot).containsKey(request.getProductId())) {
+                throw new BussinessException(HttpStatus.CONFLICT,
+                        "El producto ya está en la orden; modifique su quantity");
+            }
+            if (snapshot.lines().size() >= MAX_ITEMS) {
+                throw new BussinessException(HttpStatus.CONFLICT, "Una orden admite como máximo " + MAX_ITEMS
+                        + " ítems");
+            }
+            ProductInfo product = priceableProducts(List.of(request.getProductId())).get(request.getProductId());
+            List<DesiredLine> lines = new ArrayList<>(keepAll(snapshot));
+            lines.add(new DesiredLine(null, request.getProductId(), request.getQuantity(), product));
+            return new DesiredOrder(snapshot.observations(), lines);
+        });
     }
 
     @Override
-    public OrderResponse removeItem(UUID orderId, UUID itemId) {
-        return null;
+    public OrderResponse changeItemQuantity(AuthenticatedUser caller, UUID orderId, UUID itemId,
+                                            UpdateItemQuantityRequest request) {
+        return edit(caller, orderId, snapshot -> {
+            requireLine(snapshot, itemId);
+            List<DesiredLine> lines = snapshot.lines().stream()
+                    .map(line -> new DesiredLine(line.itemId(), line.productId(),
+                            line.itemId().equals(itemId) ? request.getQuantity() : line.quantity(), null))
+                    .toList();
+            return new DesiredOrder(snapshot.observations(), lines);
+        });
+    }
+
+    @Override
+    public OrderResponse removeItem(AuthenticatedUser caller, UUID orderId, UUID itemId) {
+        return edit(caller, orderId, snapshot -> {
+            requireLine(snapshot, itemId);
+            if (snapshot.lines().size() == 1) {
+                throw new BussinessException(HttpStatus.CONFLICT,
+                        "Una orden debe conservar al menos un ítem; elimine la orden en su lugar");
+            }
+            List<DesiredLine> lines = keepAll(snapshot).stream()
+                    .filter(line -> !itemId.equals(line.itemId())).toList();
+            return new DesiredOrder(snapshot.observations(), lines);
+        });
+    }
+
+    private static final int MAX_ITEMS = 100;
+
+    private record LineState(UUID itemId, UUID productId, int quantity) {
+    }
+
+    private record EditSnapshot(Integer version, String observations, List<LineState> lines) {
+    }
+
+    /** A line of the order after the edit. {@code itemId} is null for a new line, which carries its product. */
+    private record DesiredLine(UUID itemId, UUID productId, int quantity, ProductInfo product) {
+    }
+
+    private record DesiredOrder(String observations, List<DesiredLine> lines) {
+    }
+
+    /**
+     * Edits a pending order of the caller. The steps are: short read, compute the desired lines (which may query
+     * the product catalog), send the full desired quantities to the reservation endpoint, then a short write. If
+     * the write fails the previous quantities are sent back, so the reservation matches the stored order.
+     */
+    private OrderResponse edit(AuthenticatedUser caller, UUID orderId, Function<EditSnapshot, DesiredOrder> plan) {
+        return locks.withLock(orderId, () -> {
+            EditSnapshot snapshot = tx.execute(status -> {
+                Order order = requireEditableOrder(caller, orderId);
+                return new EditSnapshot(order.getVersion(), order.getObservations(), order.getItems().stream()
+                        .map(i -> new LineState(i.getId(), i.getProductId(), i.getQuantity())).toList());
+            });
+            List<ReservationLine> previous = snapshot.lines().stream()
+                    .map(l -> new ReservationLine(l.productId(), l.quantity())).toList();
+
+            DesiredOrder desired = plan.apply(snapshot);
+            try {
+                productsClient.reserve(orderId, desired.lines().stream()
+                        .map(l -> new ReservationLine(l.productId(), l.quantity())).toList());
+            } catch (UpstreamUnavailableException ex) {
+                // The answer was lost, so the new quantities may have been applied.
+                restoreQuietly(orderId, previous);
+                throw ex;
+            }
+
+            try {
+                return tx.execute(status -> {
+                    Order order = requireEditableOrder(caller, orderId);
+                    if (!order.getVersion().equals(snapshot.version())) {
+                        throw new ObjectOptimisticLockingFailureException(Order.class, orderId);
+                    }
+                    applyEdit(order, desired);
+                    return toResponse(repository.saveAndFlush(order));
+                });
+            } catch (RuntimeException ex) {
+                log.error("Editing order {} failed after reserving stock, restoring the reservation", orderId, ex);
+                restoreQuietly(orderId, previous);
+                if (ex instanceof BussinessException) {
+                    throw ex;
+                }
+                throw translateDatabaseFailure(ex, HttpStatus.UNPROCESSABLE_ENTITY);
+            }
+        });
+    }
+
+    /** Loads the order for an edit: another client's order does not exist for the caller and only PENDING orders change. */
+    private Order requireEditableOrder(AuthenticatedUser caller, UUID orderId) {
+        Order order = requireOrder(orderId);
+        if (!order.getUserId().equals(caller.userId())) {
+            throw new BussinessException(HttpStatus.NOT_FOUND, "Orden no encontrada");
+        }
+        requirePending(order);
+        return order;
+    }
+
+    private void applyEdit(Order order, DesiredOrder desired) {
+        Map<UUID, OrderItem> current = new HashMap<>();
+        order.getItems().forEach(item -> current.put(item.getId(), item));
+        Set<UUID> kept = new HashSet<>();
+        for (DesiredLine line : desired.lines()) {
+            if (line.itemId() != null) {
+                OrderItem item = current.get(line.itemId());
+                if (item == null) {
+                    throw new ObjectOptimisticLockingFailureException(Order.class, order.getId());
+                }
+                // Existing lines keep the price they were created with.
+                item.setQuantity(line.quantity());
+                item.setSubtotal(calculateLine(item.getUnitPrice(), line.quantity()));
+                kept.add(item.getId());
+            } else {
+                references.registerProduct(line.product().productId(), line.product().sku(), line.product().active());
+                CreateOrderItemRequest input = new CreateOrderItemRequest();
+                input.setProductId(line.productId());
+                input.setQuantity(line.quantity());
+                order.addItem(newItem(input, line.product()));
+            }
+        }
+        order.getItems().removeIf(item -> item.getId() != null && current.containsKey(item.getId())
+                && !kept.contains(item.getId()));
+        order.setObservations(desired.observations());
+        recalculate(order);
+    }
+
+    private static Map<UUID, LineState> byProduct(EditSnapshot snapshot) {
+        Map<UUID, LineState> byProduct = new HashMap<>();
+        snapshot.lines().forEach(line -> byProduct.put(line.productId(), line));
+        return byProduct;
+    }
+
+    private static List<DesiredLine> keepAll(EditSnapshot snapshot) {
+        return snapshot.lines().stream()
+                .map(line -> new DesiredLine(line.itemId(), line.productId(), line.quantity(), null)).toList();
+    }
+
+    private static void requireLine(EditSnapshot snapshot, UUID itemId) {
+        if (snapshot.lines().stream().noneMatch(line -> line.itemId().equals(itemId))) {
+            throw new BussinessException(HttpStatus.NOT_FOUND, "El ítem no pertenece a la orden");
+        }
     }
 
     @Override
@@ -306,12 +470,6 @@ public class OrderServiceImpl implements OrderService {
                 .orElseThrow(() -> new BussinessException(HttpStatus.NOT_FOUND, "Orden no encontrada"));
     }
 
-    private OrderItem requireItem(Order order, UUID itemId) {
-        return order.getItems().stream().filter(i -> itemId.equals(i.getId())).findFirst()
-                .orElseThrow(() -> new BussinessException(HttpStatus.NOT_FOUND,
-                        "El ítem no pertenece a la orden"));
-    }
-
     private void requirePending(Order order) {
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new BussinessException(HttpStatus.CONFLICT, "Solo se permiten cambios en órdenes PENDING");
@@ -328,8 +486,7 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private Map<UUID, ProductInfo> priceableProducts(List<CreateOrderItemRequest> inputs) {
-        List<UUID> requested = inputs.stream().map(CreateOrderItemRequest::getProductId).toList();
+    private Map<UUID, ProductInfo> priceableProducts(List<UUID> requested) {
         Map<UUID, ProductInfo> found = new HashMap<>();
         for (ProductInfo product : productsClient.lookup(requested)) {
             found.put(product.productId(), product);

@@ -1,6 +1,9 @@
 package ec.edu.espe.order.controller;
 
+import ec.edu.espe.order.dto.CreateOrderItemRequest;
 import ec.edu.espe.order.dto.CreateOrderRequest;
+import ec.edu.espe.order.dto.ReplaceOrderRequest;
+import ec.edu.espe.order.dto.UpdateItemQuantityRequest;
 import ec.edu.espe.order.dto.OrderResponse;
 import ec.edu.espe.order.dto.UpdateOrderStatusRequest;
 import ec.edu.espe.order.security.AuthenticatedUser;
@@ -41,6 +44,32 @@ public class OrderController {
     public OrderResponse changeStatus(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id,
                                       @Valid @RequestBody UpdateOrderStatusRequest request) {
         return service.changeStatus(caller, id, request);
+    }
+
+    @PutMapping("/{id}")
+    public OrderResponse replace(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id,
+                                 @Valid @RequestBody ReplaceOrderRequest request) {
+        return service.replace(caller, id, request);
+    }
+
+    @PostMapping("/{id}/items")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrderResponse addItem(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id,
+                                 @Valid @RequestBody CreateOrderItemRequest request) {
+        return service.addItem(caller, id, request);
+    }
+
+    @PatchMapping("/{id}/items/{itemId}")
+    public OrderResponse changeItemQuantity(@AuthenticationPrincipal AuthenticatedUser caller,
+                                            @PathVariable UUID id, @PathVariable UUID itemId,
+                                            @Valid @RequestBody UpdateItemQuantityRequest request) {
+        return service.changeItemQuantity(caller, id, itemId, request);
+    }
+
+    @DeleteMapping("/{id}/items/{itemId}")
+    public OrderResponse removeItem(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id,
+                                    @PathVariable UUID itemId) {
+        return service.removeItem(caller, id, itemId);
     }
 
     @GetMapping("/{id}")

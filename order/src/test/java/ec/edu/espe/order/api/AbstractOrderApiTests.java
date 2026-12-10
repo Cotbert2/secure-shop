@@ -208,4 +208,39 @@ public abstract class AbstractOrderApiTests {
 		return orderId;
 	}
 
+	/** Inserts an order without items for the user, registering the user reference as needed. */
+	protected UUID seedOrderHeader(UUID userId, String status) {
+		UUID orderId = UUID.randomUUID();
+		jdbc.update("INSERT INTO ref_users (user_id, active, is_client) VALUES (?, TRUE, TRUE) "
+				+ "ON DUPLICATE KEY UPDATE active = TRUE", userId.toString());
+		jdbc.update("INSERT INTO orders (id, user_id, order_status, total, version, created_at, updated_at) "
+				+ "VALUES (?, ?, ?, 0.00, 0, NOW(6), NOW(6))", orderId.toString(), userId.toString(), status);
+		return orderId;
+	}
+
+	/** Adds a line for the product (registering its reference as needed) and returns the item id. */
+	protected UUID seedLine(UUID orderId, ProductStub product, int quantity) {
+		UUID itemId = UUID.randomUUID();
+		BigDecimal subtotal = money(product.price()).multiply(BigDecimal.valueOf(quantity));
+		jdbc.update("INSERT INTO ref_products (product_id, sku, active) VALUES (?, ?, TRUE) "
+				+ "ON DUPLICATE KEY UPDATE sku = VALUES(sku)", product.id().toString(), product.sku());
+		jdbc.update("INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, unit_price, "
+				+ "quantity, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", itemId.toString(), orderId.toString(),
+				product.id().toString(), product.name(), product.sku(), money(product.price()), quantity, subtotal);
+		jdbc.update("UPDATE orders SET total = total + ? WHERE id = ?", subtotal, orderId.toString());
+		return itemId;
+	}
+
+	protected Map<UUID, Integer> quantitiesOf(UUID orderId) {
+		Map<UUID, Integer> held = new LinkedHashMap<>();
+		jdbc.queryForList("SELECT product_id, quantity FROM order_items WHERE order_id = ? ORDER BY product_sku",
+				orderId.toString()).forEach(row -> held.put(UUID.fromString(row.get("product_id").toString()),
+						((Number) row.get("quantity")).intValue()));
+		return held;
+	}
+
+	protected BigDecimal totalOf(UUID orderId) {
+		return jdbc.queryForObject("SELECT total FROM orders WHERE id = ?", BigDecimal.class, orderId.toString());
+	}
+
 }
