@@ -4,6 +4,7 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.orm import Session
 
 from app.models.product import Product
+from app.models.stock_movement import StockMovement
 from app.models.stock_reservation import StockReservation
 
 
@@ -100,6 +101,14 @@ def set_reservation(
                 insufficient.append(product_id)
             else:
                 remaining[product_id] = new_stock
+                db.execute(
+                    insert(StockMovement).values(
+                        product_id=product_id,
+                        order_id=order_id,
+                        delta=-delta,
+                        stock_after=new_stock,
+                    )
+                )
 
         if insufficient:
             raise InsufficientStock(insufficient)
