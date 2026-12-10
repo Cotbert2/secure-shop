@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DEFAULT_AUTH_ME_RATE_LIMIT_MAX } from './rate-limits.js';
+import { isValidTrustProxy } from './trust-proxy.js';
 
 const optionalSecret = z.preprocess(value => value === '' ? undefined : value, z.string().min(1).optional());
 
@@ -12,7 +13,16 @@ export const envSchema = z.object({
 
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
-  TRUST_PROXY: z.string().optional(),
+  /*
+   * Proxies whose X-Forwarded-For is believed: a hop count ("1" = the
+   * connecting peer), or a list of IPs, CIDR subnets and loopback / linklocal /
+   * uniquelocal. Unset means no proxy is trusted. "true" is rejected on
+   * purpose: it would trust every hop, including the client.
+   */
+  TRUST_PROXY: z
+    .string()
+    .refine(isValidTrustProxy, 'TRUST_PROXY must be a hop count or a list of IPs, subnets and loopback/linklocal/uniquelocal')
+    .optional(),
 
   DB_HOST: z.string().min(1),
 

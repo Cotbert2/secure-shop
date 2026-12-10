@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { parseTrustProxy } from './config/trust-proxy.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions/all-exceptions.filter.js';
 
 /**
@@ -28,9 +29,9 @@ export function configureHttpApp(app: NestExpressApplication): void {
    * Solamente confiar en un proxy
    * expresamente configurado.
    */
-  const trustProxy = config.get<string>('TRUST_PROXY');
+  const trustProxy = parseTrustProxy(config.get<string>('TRUST_PROXY'));
 
-  if (trustProxy) {
+  if (trustProxy !== undefined) {
     app.set('trust proxy', trustProxy);
   }
 
