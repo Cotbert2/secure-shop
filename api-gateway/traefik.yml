@@ -1,6 +1,11 @@
 entryPoints:
   web:
     address: ":8088"
+    http:
+      # Applied to every request that enters the gateway, including 404s and
+      # responses produced by other middlewares (401, 413, 429).
+      middlewares:
+        - security-headers@file
 
 providers:
   file:

@@ -20,6 +20,7 @@ class Handler(BaseHTTPRequestHandler):
         data = body.encode()
         self.send_response(status)
         self.send_header("Content-Type", "text/plain")
+        self.send_header("X-Powered-By", "stub")  # the gateway must strip it
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         if self.command != "HEAD":

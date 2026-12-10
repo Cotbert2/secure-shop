@@ -14,26 +14,26 @@ http:
         Path(`/api/v1/auth/email-code/verify`) ||
         Path(`/api/v1/users/register`)
       priority: 100
-      middlewares: [rate-limit, body-limit]
+      middlewares: [api-csp, rate-limit, body-limit]
       service: users
 
     users:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/(auth|users|roles|modulos|menus|user-roles)(/|$)`)
       priority: 10
-      middlewares: [rate-limit, body-limit, auth]
+      middlewares: [api-csp, rate-limit, body-limit, auth]
       service: users
 
     products:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/(products|categories|product-categories)(/|$)`)
-      middlewares: [rate-limit, body-limit, auth]
+      middlewares: [api-csp, rate-limit, body-limit, auth]
       service: products
 
     products-health:
       entryPoints: [web]
       rule: Path(`/api/v1/health/products`)
-      middlewares: [rate-limit, body-limit, products-health-path]
+      middlewares: [api-csp, rate-limit, body-limit, products-health-path]
       service: products
 
     # Stock websocket (contract 5). No forward auth: the client authenticates
@@ -46,13 +46,13 @@ http:
     orders-health:
       entryPoints: [web]
       rule: Path(`/api/v1/health/orders`)
-      middlewares: [rate-limit, body-limit, orders-health-path]
+      middlewares: [api-csp, rate-limit, body-limit, orders-health-path]
       service: orders
 
     orders:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/orders(/|$)`)
-      middlewares: [rate-limit, body-limit, auth]
+      middlewares: [api-csp, rate-limit, body-limit, auth]
       service: orders
 
     frontend:
@@ -66,6 +66,24 @@ http:
       service: frontend
 
   middlewares:
+    # Attached to the web entrypoint in traefik.yml, so it covers every
+    # response. An empty custom response header removes it from the response.
+    security-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: no-referrer
+        customResponseHeaders:
+          Server: ""
+          X-Powered-By: ""
+
+    # API routes only: the frontend (Next.js) needs inline scripts and styles,
+    # so a CSP strict enough to be useful would break it. API responses are
+    # JSON and never need to load or be framed by anything.
+    api-csp:
+      headers:
+        contentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'"
+
     # Per client IP (remote address; X-Forwarded-For is ignored, so it cannot be
     # spoofed). Demo-sized: 50 requests/s with bursts up to 100. Listed before
     # auth on every /api router so floods are rejected before any auth call.

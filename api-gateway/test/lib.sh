@@ -22,7 +22,7 @@ _ok() { PASSED=$((PASSED + 1)); echo "  ok   $1"; }
 _fail() { FAILED=$((FAILED + 1)); echo "  FAIL $1"; echo "       $2"; }
 
 status_of() { printf '%s' "$1" | head -n1 | awk '{print $2}'; }
-header_of() { printf '%s' "$1" | tr -d '\r' | grep -i "^$2:" | head -n1 | sed -e 's/^[^:]*: *//'; }
+header_of() { { printf '%s' "$1" | tr -d '\r' | grep -i "^$2:" || true; } | head -n1 | sed -e 's/^[^:]*: *//'; }
 
 # assert_status DESCRIPTION EXPECTED_STATUS METHOD PATH [curl args...]
 assert_status() {
@@ -79,6 +79,14 @@ assert_header() {
   local resp; resp="$(request "$@")"
   local got; got="$(header_of "$resp" "$name")"
   if [ "$got" = "$expected" ]; then _ok "$desc"; else _fail "$desc" "header $name: expected '$expected', got '$got'"; fi
+}
+
+# assert_no_header DESCRIPTION HEADER METHOD PATH [curl args...]
+assert_no_header() {
+  local desc="$1" name="$2"; shift 2
+  local resp; resp="$(request "$@")"
+  local got; got="$(header_of "$resp" "$name")"
+  if [ -z "$got" ]; then _ok "$desc"; else _fail "$desc" "header $name should be absent, got '$got'"; fi
 }
 
 # wait_for_gateway: poll /ping through the probe until it answers 200 and the
