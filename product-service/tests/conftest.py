@@ -78,3 +78,69 @@ def act_as(app) -> Iterator[Callable[..., None]]:
 
     yield _act_as
     app.dependency_overrides.pop(get_current_user, None)
+
+
+SERVICE_TOKEN = "s" * 40
+
+
+@pytest.fixture
+def service_headers(app_env, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """Configure the internal service token and return matching headers."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "PRODUCTS_SERVICE_TOKEN", SERVICE_TOKEN)
+    return {"X-Service-Token": SERVICE_TOKEN}
+
+
+@pytest.fixture
+def make_product(engine: Engine, client: TestClient) -> Iterator[Callable[..., dict]]:
+    """Insert products directly in the database; they are removed afterwards."""
+    from decimal import Decimal
+
+    from sqlalchemy import text
+    from sqlalchemy.orm import Session
+
+    from app.models.product import Product
+
+    created: list[uuid.UUID] = []
+
+    def _make_product(
+        *,
+        stock: int = 10,
+        price: str = "12.50",
+        name: str = "Mouse",
+        active: bool = True,
+        deleted: bool = False,
+        sku: str | None = None,
+    ) -> dict:
+        from datetime import datetime, timezone
+
+        with Session(engine) as session:
+            product = Product(
+                sku=sku or f"SKU-{uuid.uuid4().hex[:12]}",
+                nombre=name,
+                precio_venta=Decimal(price),
+                stock=stock,
+                stock_minimo=0,
+                estado=active,
+                fecha_eliminacion=datetime.now(timezone.utc) if deleted else None,
+            )
+            session.add(product)
+            session.commit()
+            created.append(product.id)
+            return {
+                "id": str(product.id),
+                "sku": product.sku,
+                "name": name,
+                "price": price,
+                "stock": stock,
+            }
+
+    yield _make_product
+
+    if created:
+        with engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM products WHERE id = ANY(:ids)"),
+                {"ids": created},
+            )

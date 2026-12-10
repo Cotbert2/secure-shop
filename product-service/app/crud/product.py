@@ -51,3 +51,8 @@ def delete_product(db: Session, db_obj: Product) -> Product:
     db.commit()
     db.refresh(db_obj)
     return db_obj
+
+def get_products_by_ids(db: Session, product_ids):
+    """Fetch products by id, including soft-deleted and disabled ones."""
+    stmt = select(Product).where(Product.id.in_(list(product_ids)))
+    return db.scalars(stmt).all()
