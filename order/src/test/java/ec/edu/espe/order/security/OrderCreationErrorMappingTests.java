@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ec.edu.espe.order.client.UpstreamUnavailableException;
 import ec.edu.espe.order.controller.OrderController;
+import ec.edu.espe.order.exception.InsufficientStockException;
 import ec.edu.espe.order.exception.ProductUnavailableException;
 import ec.edu.espe.order.service.OrderService;
 import ec.edu.espe.order.support.UsersServiceStub;
@@ -67,6 +68,37 @@ class OrderCreationErrorMappingTests {
 				.andExpect(jsonPath("$.status").value(503))
 				.andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.not(
 						org.hamcrest.Matchers.containsString("secret-host"))));
+	}
+
+	@Test
+	void insufficientStockIsMappedTo409WithCodeAndProductIds() throws Exception {
+		UUID productId = UUID.randomUUID();
+		when(orderService.create(any(), any())).thenThrow(new InsufficientStockException(List.of(productId)));
+
+		mockMvc.perform(post("/api/v1/orders").header("Authorization", "Bearer cliente")
+				.contentType(MediaType.APPLICATION_JSON).content(BODY))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INSUFFICIENT_STOCK"))
+				.andExpect(jsonPath("$.productIds[0]").value(productId.toString()));
+	}
+
+	@Test
+	void unexpectedFailuresAreMappedToAGeneric500() throws Exception {
+		when(orderService.create(any(), any())).thenThrow(new IllegalStateException("jdbc:mysql://secret-host"));
+
+		mockMvc.perform(post("/api/v1/orders").header("Authorization", "Bearer cliente")
+				.contentType(MediaType.APPLICATION_JSON).content(BODY))
+				.andExpect(status().isInternalServerError())
+				.andExpect(jsonPath("$.status").value(500))
+				.andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.not(
+						org.hamcrest.Matchers.containsString("secret-host"))));
+	}
+
+	@Test
+	void standardMvcErrorsKeepTheirOwnStatus() throws Exception {
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/orders")
+				.header("Authorization", "Bearer cliente"))
+				.andExpect(status().isMethodNotAllowed());
 	}
 
 }

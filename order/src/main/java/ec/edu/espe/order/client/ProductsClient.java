@@ -1,6 +1,9 @@
 package ec.edu.espe.order.client;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import ec.edu.espe.order.exception.InsufficientStockException;
+import ec.edu.espe.order.exception.ProductIssueException;
+import ec.edu.espe.order.exception.ProductUnavailableException;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -8,6 +11,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -65,6 +69,63 @@ public class ProductsClient {
 			}
 		}
 		return body.items();
+	}
+
+	/**
+	 * Sets the stock reservation of the order to exactly these quantities (contract 4.2). The call is idempotent.
+	 */
+	public void reserve(UUID orderId, List<ReservationLine> lines) {
+		try {
+			restClient.put()
+					.uri("/internal/v1/stock/reservations/{orderId}", orderId)
+					.header(SERVICE_TOKEN_HEADER, serviceToken)
+					.contentType(MediaType.APPLICATION_JSON)
+					.body(new ReservationRequest(lines))
+					.exchange((request, response) -> {
+						int status = response.getStatusCode().value();
+						if (response.getStatusCode().is2xxSuccessful()) {
+							return null;
+						}
+						if (status == 409) {
+							throw new InsufficientStockException(productIdsOf(response));
+						}
+						if (status == 422) {
+							throw new ProductUnavailableException(productIdsOf(response));
+						}
+						log.warn("Stock reservation answered {}", status);
+						throw new UpstreamUnavailableException("Products service answered " + status);
+					});
+		}
+		catch (UpstreamUnavailableException | ProductIssueException ex) {
+			throw ex;
+		}
+		catch (RestClientException ex) {
+			throw new UpstreamUnavailableException("Products service is unreachable", ex);
+		}
+	}
+
+	/**
+	 * Releases everything the order holds: a reservation with an empty list of items.
+	 */
+	public void release(UUID orderId) {
+		reserve(orderId, List.of());
+	}
+
+	private static List<UUID> productIdsOf(RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse response) {
+		try {
+			IssueResponse body = response.bodyTo(IssueResponse.class);
+			return body == null || body.productIds() == null ? List.of() : body.productIds();
+		}
+		catch (RuntimeException ex) {
+			return List.of();
+		}
+	}
+
+	private record ReservationRequest(List<ReservationLine> items) {
+	}
+
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	private record IssueResponse(List<UUID> productIds) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)

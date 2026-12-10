@@ -6,6 +6,9 @@ import org.slf4j.LoggerFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -67,6 +70,19 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> concurrency(OptimisticLockingFailureException exception,
                                                 HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, "La orden fue modificada por otra operación", request, Map.of());
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> unexpected(Exception exception, HttpServletRequest request) throws Exception {
+        if (exception instanceof AccessDeniedException || exception instanceof AuthenticationException) {
+            throw exception;
+        }
+        if (exception instanceof ErrorResponse errorResponse) {
+            HttpStatus status = HttpStatus.valueOf(errorResponse.getStatusCode().value());
+            return response(status, status.getReasonPhrase(), request, Map.of());
+        }
+        log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), exception);
+        return response(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor", request, Map.of());
     }
 
     private ResponseEntity<ApiError> response(HttpStatus status, String message,
