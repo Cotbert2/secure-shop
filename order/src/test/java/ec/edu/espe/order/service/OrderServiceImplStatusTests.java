@@ -31,7 +31,8 @@ class OrderServiceImplStatusTests {
 	private final OrderRepository repository = mock(OrderRepository.class);
 	private final ProductsClient productsClient = mock(ProductsClient.class);
 	private final OrderServiceImpl service = new OrderServiceImpl(repository, productsClient,
-			mock(UsersDirectoryClient.class), mock(ReferenceRegistry.class), mock(PlatformTransactionManager.class));
+			mock(UsersDirectoryClient.class), mock(ReferenceRegistry.class), mock(PlatformTransactionManager.class),
+			new ec.edu.espe.order.config.OrderLimitsProperties(5));
 
 	private final UUID orderId = UUID.randomUUID();
 	private final AuthenticatedUser operator = new AuthenticatedUser(UUID.randomUUID(), "op", Set.of("OPERADOR"));

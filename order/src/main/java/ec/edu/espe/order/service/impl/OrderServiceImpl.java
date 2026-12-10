@@ -6,12 +6,14 @@ import ec.edu.espe.order.client.ReservationLine;
 import ec.edu.espe.order.client.UpstreamUnavailableException;
 import ec.edu.espe.order.client.UserDirectoryEntry;
 import ec.edu.espe.order.client.UsersDirectoryClient;
+import ec.edu.espe.order.config.OrderLimitsProperties;
 import ec.edu.espe.order.dto.*;
 import ec.edu.espe.order.entity.Order;
 import ec.edu.espe.order.entity.OrderItem;
 import ec.edu.espe.order.entity.OrderStatus;
 import ec.edu.espe.order.exception.BussinessException;
 import ec.edu.espe.order.exception.DatabaseRules;
+import ec.edu.espe.order.exception.PendingOrderLimitException;
 import ec.edu.espe.order.exception.ProductUnavailableException;
 import ec.edu.espe.order.repository.OrderRepository;
 import ec.edu.espe.order.repository.ReferenceRegistry;
@@ -54,16 +56,18 @@ public class OrderServiceImpl implements OrderService {
     private final ReferenceRegistry references;
     // Remote calls must never run inside a database transaction, so every write opens its own short one.
     private final TransactionTemplate tx;
+    private final OrderLimitsProperties limits;
     private final OrderLocks locks = new OrderLocks();
 
     public OrderServiceImpl(OrderRepository repository, ProductsClient productsClient,
                             UsersDirectoryClient usersClient, ReferenceRegistry references,
-                            PlatformTransactionManager transactionManager) {
+                            PlatformTransactionManager transactionManager, OrderLimitsProperties limits) {
         this.repository = repository;
         this.productsClient = productsClient;
         this.usersClient = usersClient;
         this.references = references;
         this.tx = new TransactionTemplate(transactionManager);
+        this.limits = limits;
     }
 
     @Override
@@ -72,6 +76,9 @@ public class OrderServiceImpl implements OrderService {
         validateDistinctProducts(request.getItems());
 
         UserDirectoryEntry owner = requireActiveClient(ownerId);
+        // Cheap early check so nothing is priced or reserved for a client that is over the limit. The
+        // authoritative check runs again inside the persisting transaction.
+        requirePendingCapacity(ownerId);
 
         Order order = new Order();
         // The id is assigned here so the stock reservation can be keyed by it before the order is persisted.
@@ -98,6 +105,9 @@ public class OrderServiceImpl implements OrderService {
             // The references and the order commit together; commit failures surface from execute().
             savedOrder = tx.execute(status -> {
                 references.registerUser(ownerId, owner.active(), owner.hasRole(CLIENT_ROLE));
+                // The upsert above holds the row lock of this user until commit, so concurrent creations of the
+                // same client are serialized here and cannot all slip under the limit.
+                requirePendingCapacity(ownerId);
                 for (OrderItem item : order.getItems()) {
                     ProductInfo product = catalog.get(item.getProductId());
                     references.registerProduct(product.productId(), product.sku(), product.active());
@@ -107,6 +117,9 @@ public class OrderServiceImpl implements OrderService {
         } catch (RuntimeException ex) {
             log.error("Persisting order {} failed, releasing its stock reservation", order.getId(), ex);
             releaseQuietly(order.getId());
+            if (ex instanceof BussinessException) {
+                throw ex;
+            }
             throw DatabaseRules.translate(ex, HttpStatus.UNPROCESSABLE_ENTITY).orElseGet(
                     () -> new BussinessException(HttpStatus.INTERNAL_SERVER_ERROR,
                             "Error interno al crear la orden"));
@@ -450,6 +463,13 @@ public class OrderServiceImpl implements OrderService {
 
 
     //FUNCIONES AUXILIARES
+    private void requirePendingCapacity(UUID ownerId) {
+        if (repository.countByUserIdAndStatusAndDeletedAtIsNull(ownerId, OrderStatus.PENDING)
+                >= limits.maxPendingPerClient()) {
+            throw new PendingOrderLimitException(limits.maxPendingPerClient());
+        }
+    }
+
     private UserDirectoryEntry requireActiveClient(UUID userId) {
         UserDirectoryEntry user = usersClient.find(userId).orElse(null);
         if (user == null || !user.active() || !user.hasRole(CLIENT_ROLE)) {

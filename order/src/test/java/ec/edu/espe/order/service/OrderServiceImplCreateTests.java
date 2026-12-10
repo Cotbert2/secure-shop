@@ -37,7 +37,8 @@ class OrderServiceImplCreateTests {
 	private final UsersDirectoryClient usersClient = mock(UsersDirectoryClient.class);
 	private final ReferenceRegistry references = mock(ReferenceRegistry.class);
 	private final OrderServiceImpl service = new OrderServiceImpl(repository, productsClient, usersClient,
-			references, mock(PlatformTransactionManager.class));
+			references, mock(PlatformTransactionManager.class),
+			new ec.edu.espe.order.config.OrderLimitsProperties(5));
 
 	private final UUID owner = UUID.randomUUID();
 	private final UUID mouse = UUID.randomUUID();

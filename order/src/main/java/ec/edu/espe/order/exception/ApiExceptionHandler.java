@@ -45,6 +45,20 @@ public class ApiExceptionHandler {
                 .build());
     }
 
+    @ExceptionHandler(PendingOrderLimitException.class)
+    public ResponseEntity<ApiError> pendingLimit(PendingOrderLimitException exception, HttpServletRequest request) {
+        HttpStatus status = exception.getStatus();
+        return ResponseEntity.status(status).body(ApiError.builder()
+                .timestamp(Instant.now())
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(exception.getMessage())
+                .path(request.getRequestURI())
+                .fieldErrors(Map.of())
+                .code(exception.getCode())
+                .build());
+    }
+
     @ExceptionHandler(UpstreamUnavailableException.class)
     public ResponseEntity<ApiError> upstreamUnavailable(UpstreamUnavailableException exception,
                                                         HttpServletRequest request) {
