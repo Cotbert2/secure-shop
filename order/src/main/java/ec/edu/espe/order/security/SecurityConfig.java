@@ -28,6 +28,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/orders").hasRole("CLIENTE")
+						.requestMatchers(HttpMethod.GET, "/api/v1/orders", "/api/v1/orders/*")
+						.hasAnyRole("CLIENTE", "OPERADOR", "ADMIN")
 						.anyRequest().authenticated())
 				.exceptionHandling(handling -> handling
 						.authenticationEntryPoint((request, response, ex) -> errorWriter.write(request, response,

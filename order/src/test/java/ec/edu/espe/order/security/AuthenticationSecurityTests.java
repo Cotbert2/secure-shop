@@ -99,11 +99,11 @@ class AuthenticationSecurityTests {
 				.andRespond(withSuccess("""
 						{"userId":"%s","username":"jdoe","email":"jdoe@example.com","roles":["CLIENTE"]}
 						""".formatted(userId), MediaType.APPLICATION_JSON));
-		when(orderService.findAll(any(Pageable.class))).thenReturn(Page.empty());
+		when(orderService.findAll(any(AuthenticatedUser.class), any(Pageable.class))).thenReturn(Page.empty());
 
 		mockMvc.perform(get("/api/v1/orders").header("Authorization", "Bearer good"))
 				.andExpect(status().isOk());
-		verify(orderService).findAll(any(Pageable.class));
+		verify(orderService).findAll(any(AuthenticatedUser.class), any(Pageable.class));
 	}
 
 	@Test

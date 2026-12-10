@@ -187,4 +187,25 @@ public abstract class AbstractOrderApiTests {
 		return value == null ? 0 : value;
 	}
 
+	/** Inserts an order with one item for the user (registering the user and product references as needed). */
+	protected UUID seedOrder(UUID userId, String status) {
+		return seedOrder(userId, status, false);
+	}
+
+	protected UUID seedOrder(UUID userId, String status, boolean deleted) {
+		UUID orderId = UUID.randomUUID();
+		UUID productId = UUID.randomUUID();
+		jdbc.update("INSERT INTO ref_users (user_id, active, is_client) VALUES (?, TRUE, TRUE) "
+				+ "ON DUPLICATE KEY UPDATE active = TRUE", userId.toString());
+		jdbc.update("INSERT INTO ref_products (product_id, sku, active) VALUES (?, 'SKU-SEED', TRUE)",
+				productId.toString());
+		jdbc.update("INSERT INTO orders (id, user_id, order_status, total, version, created_at, updated_at, "
+				+ "deleted_at) VALUES (?, ?, ?, 20.00, 0, NOW(6), NOW(6), " + (deleted ? "NOW(6)" : "NULL") + ")",
+				orderId.toString(), userId.toString(), status);
+		jdbc.update("INSERT INTO order_items (id, order_id, product_id, product_name, product_sku, unit_price, "
+				+ "quantity, subtotal) VALUES (?, ?, ?, 'Seed', 'SKU-SEED', 10.00, 2, 20.00)",
+				UUID.randomUUID().toString(), orderId.toString(), productId.toString());
+		return orderId;
+	}
+
 }

@@ -15,6 +15,7 @@ import ec.edu.espe.order.exception.DatabaseRules;
 import ec.edu.espe.order.exception.ProductUnavailableException;
 import ec.edu.espe.order.repository.OrderRepository;
 import ec.edu.espe.order.repository.ReferenceRegistry;
+import ec.edu.espe.order.security.AuthenticatedUser;
 import ec.edu.espe.order.service.OrderService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -110,18 +111,22 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<OrderResponse> findAll(Pageable pageable) {
-        return repository.findByDeletedAtIsNull(pageable).map(this::toResponse);
+    public Page<OrderResponse> findAll(AuthenticatedUser caller, Pageable pageable) {
+        Page<Order> orders = canSeeEveryOrder(caller)
+                ? repository.findByDeletedAtIsNull(pageable)
+                : repository.findByUserIdAndDeletedAtIsNull(caller.userId(), pageable);
+        return orders.map(this::toResponse);
     }
 
     @Override
-    public Page<OrderResponse> findByUser(UUID userId, Pageable pageable) {
-        return null;
-    }
-
-    @Override
-    public OrderResponse findById(UUID id) {
-        return null;
+    @Transactional(readOnly = true)
+    public OrderResponse findById(AuthenticatedUser caller, UUID id) {
+        Order order = requireOrder(id);
+        if (!canSeeEveryOrder(caller) && !order.getUserId().equals(caller.userId())) {
+            // Someone else's order looks exactly like a missing one.
+            throw new BussinessException(HttpStatus.NOT_FOUND, "Orden no encontrada");
+        }
+        return toResponse(order);
     }
 
     @Override
@@ -183,6 +188,10 @@ public class OrderServiceImpl implements OrderService {
         } catch (RuntimeException ex) {
             log.error("Could not release the stock reservation of order {}", orderId, ex);
         }
+    }
+
+    private static boolean canSeeEveryOrder(AuthenticatedUser caller) {
+        return caller.hasRole("OPERADOR") || caller.hasRole("ADMIN");
     }
 
     private Order requireOrder(UUID id) {

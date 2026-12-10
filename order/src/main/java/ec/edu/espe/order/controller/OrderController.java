@@ -14,6 +14,8 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/v1/orders")
 @RequiredArgsConstructor
@@ -28,8 +30,14 @@ public class OrderController {
     }
 
     @GetMapping
-    public Page<OrderResponse> findAll(@PageableDefault(size = 20, sort = "createdAt",
+    public Page<OrderResponse> findAll(@AuthenticationPrincipal AuthenticatedUser caller,
+                                       @PageableDefault(size = 20, sort = "createdAt",
             direction = Sort.Direction.DESC) Pageable pageable) {
-        return service.findAll(pageable);
+        return service.findAll(caller, pageable);
+    }
+
+    @GetMapping("/{id}")
+    public OrderResponse findById(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id) {
+        return service.findById(caller, id);
     }
 }
