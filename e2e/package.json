@@ -1,0 +1,6 @@
+{
+  "name": "secureshop-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Acceptance scenario for the SecureShop compose stack (Node built-in test runner, no dependencies)"
+}

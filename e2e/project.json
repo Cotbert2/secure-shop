@@ -1,0 +1,18 @@
+{
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "name": "e2e",
+  "projectType": "application",
+  "sourceRoot": "e2e",
+  "tags": [],
+  "implicitDependencies": ["users", "products", "orders", "gateway"],
+  "targets": {
+    "e2e": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node --test --test-timeout=120000 acceptance.test.mjs",
+        "cwd": "e2e"
+      }
+    }
+  }
+}
