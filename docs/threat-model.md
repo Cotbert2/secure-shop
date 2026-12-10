@@ -357,6 +357,32 @@ users auth endpoints (`@nestjs/throttler`, `ms-users-nestjs/src/auth/auth.contro
 the gateway rate limit of T-15 adds an outer layer. It concerns the users
 service rather than orders and is therefore not in the matrix.
 
+The throttle key is the client address the gateway reports, not the address of
+the connection. Behind the gateway every connection to users comes from the
+Traefik container, so keying on it would put all clients in one bucket and let
+one attacker lock everyone out of login (a denial of service through the
+lockout itself). `compose.yaml` therefore sets `TRUST_PROXY: "1"` on the
+users service: exactly one proxy hop is trusted, and the throttle (login and
+`/api/v1/auth/me`) uses the address Traefik puts in `X-Forwarded-For`.
+Traefik has no `forwardedHeaders.trustedIPs` configured (`api-gateway/traefik.yml`),
+so it discards any `X-Forwarded-For` sent by the client and writes the real
+peer address. Without `TRUST_PROXY` the header is ignored altogether, so a
+client cannot dodge the throttle by changing it. `TRUST_PROXY` is parsed in
+`ms-users-nestjs/src/config/trust-proxy.ts` (a numeric value is a hop count,
+anything else a list of addresses or subnets; `true` is rejected because it
+would trust the client). Tests: `ms-users-nestjs/test/login-throttle-proxy.e2e-spec.ts`
+(two client addresses have separate budgets with `TRUST_PROXY=1`; a prepended
+`X-Forwarded-For` value does not change the key),
+`ms-users-nestjs/test/login-throttle-untrusted.e2e-spec.ts` (a different header
+on every attempt does not escape the block without `TRUST_PROXY`),
+`ms-users-nestjs/src/config/trust-proxy.spec.ts` (parsing and validation), and
+`scripts/verify-login-throttle.sh` against the running stack (one blocked
+client leaves another with 401, and a spoofed header does not escape the block).
+Residual risk: clients that share one address (a NAT or a corporate proxy) still
+share one budget, and a container on the compose network that connects to users
+directly, bypassing the gateway, could choose its own `X-Forwarded-For`; users
+publishes no port, so that needs a foothold inside the network.
+
 ## 6. Security principles
 
 How the four principles required by the brief are applied. Each row names the
