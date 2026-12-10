@@ -1,0 +1,8 @@
+# Check out text files with LF on every platform. Shell scripts mounted into
+# containers (order/docker/initdb) fail with "bad interpreter" under CRLF,
+# which Git for Windows applies by default (core.autocrlf=true).
+* text=auto eol=lf
+
+# Windows-only launchers keep CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
