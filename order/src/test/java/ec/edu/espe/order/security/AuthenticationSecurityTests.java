@@ -13,14 +13,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ec.edu.espe.order.controller.OrderController;
 import ec.edu.espe.order.service.OrderService;
+import ec.edu.espe.order.support.UsersServiceStub;
 import java.io.IOException;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -32,10 +31,9 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestClient;
 
 @WebMvcTest(controllers = OrderController.class)
-@Import({SecurityConfig.class, AuthenticationSecurityTests.UsersStub.class,
+@Import({SecurityConfig.class, UsersServiceStub.class,
 		AuthenticationSecurityTests.WhoAmIController.class})
 class AuthenticationSecurityTests {
 
@@ -131,25 +129,6 @@ class AuthenticationSecurityTests {
 				org.springframework.security.core.Authentication authentication) {
 			return java.util.Map.of("userId", user.userId(), "username", user.username(),
 					"authorities", authentication.getAuthorities().stream().map(Object::toString).toList());
-		}
-
-	}
-
-	@TestConfiguration(proxyBeanMethods = false)
-	static class UsersStub {
-
-		private final RestClient.Builder builder = RestClient.builder().baseUrl("http://users.test");
-
-		private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-
-		@Bean
-		MockRestServiceServer usersServer() {
-			return server;
-		}
-
-		@Bean
-		UsersClient usersClient() {
-			return new UsersClient(builder.build());
 		}
 
 	}
