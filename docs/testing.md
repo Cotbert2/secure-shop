@@ -50,8 +50,8 @@ docker compose --env-file .env.example up -d --build --wait
 | End-to-end scenario | `npx nx run e2e:e2e` | `e2e/acceptance.test.mjs`, ten ordered steps through the gateway only (`E2E_BASE_URL` selects another gateway) |
 | Postman collection | `npx --yes newman@6 run docs/postman/secure-shop.postman_collection.json --env-var baseUrl=http://localhost:8088` | Happy paths and abuse cases, including the login throttle |
 
-The users service allows five logins per minute per IP and blocks that IP for
-60 seconds. Run the seed check, the e2e scenario and the Postman collection one
+The users service allows five login requests per minute per client address (the
+one the gateway reports) and blocks that address for 60 seconds. Run the seed check, the e2e scenario and the Postman collection one
 after the other and wait about a minute before the collection, as the CI
 workflow does (`.github/workflows/ci.yml`, job `compose`).
 
