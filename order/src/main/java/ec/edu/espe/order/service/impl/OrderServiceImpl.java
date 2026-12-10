@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +51,7 @@ public class OrderServiceImpl implements OrderService {
     private final ReferenceRegistry references;
     // Remote calls must never run inside a database transaction, so every write opens its own short one.
     private final TransactionTemplate tx;
+    private final OrderLocks locks = new OrderLocks();
 
     public OrderServiceImpl(OrderRepository repository, ProductsClient productsClient,
                             UsersDirectoryClient usersClient, ReferenceRegistry references,
@@ -136,25 +138,91 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public OrderResponse changeStatus(AuthenticatedUser caller, UUID id, UpdateOrderStatusRequest request) {
+        return locks.withLock(id, () -> request.getStatus() == OrderStatus.CANCELLED
+                ? cancel(caller, id)
+                : applyStatus(caller, id, request.getStatus()));
+    }
+
+    private OrderResponse applyStatus(AuthenticatedUser caller, UUID id, OrderStatus target) {
         try {
             return tx.execute(status -> {
                 Order order = requireOrder(id);
-                // Roles are exclusive upstream; this is defense in depth against self-service status changes.
-                if (order.getUserId().equals(caller.userId())) {
-                    throw new BussinessException(HttpStatus.FORBIDDEN,
-                            "No puede cambiar el estado de sus propias órdenes");
-                }
-                requireValidTransition(order.getStatus(), request.getStatus());
-                order.setStatus(request.getStatus());
-                order.setUpdatedBy(caller.userId());
-                order.touch();
-                // Flushing inside the transaction surfaces trigger failures here and refreshes the version.
-                return toResponse(repository.saveAndFlush(order));
+                requireStatusChangeAllowed(caller, order, target);
+                return toResponse(writeStatus(caller, order, target));
             });
         } catch (BussinessException ex) {
             throw ex;
         } catch (RuntimeException ex) {
             throw translateDatabaseFailure(ex, HttpStatus.CONFLICT);
+        }
+    }
+
+    /**
+     * Cancelling frees the stock, so the order of the steps matters: validate, release the reservation, then
+     * write the status. Whatever fails after the release puts the previous quantities back, so the reservation
+     * and the status never diverge.
+     */
+    private OrderResponse cancel(AuthenticatedUser caller, UUID id) {
+        StatusChangeSnapshot snapshot = tx.execute(status -> {
+            Order order = requireOrder(id);
+            requireStatusChangeAllowed(caller, order, OrderStatus.CANCELLED);
+            return new StatusChangeSnapshot(order.getVersion(), reservationLines(order));
+        });
+
+        try {
+            productsClient.release(id);
+        } catch (UpstreamUnavailableException ex) {
+            // The answer was lost, so the release may have been applied even though the status did not change.
+            restoreQuietly(id, snapshot.lines());
+            throw ex;
+        }
+
+        try {
+            return tx.execute(status -> {
+                Order order = requireOrder(id);
+                if (!order.getVersion().equals(snapshot.version())) {
+                    throw new ObjectOptimisticLockingFailureException(Order.class, id);
+                }
+                return toResponse(writeStatus(caller, order, OrderStatus.CANCELLED));
+            });
+        } catch (RuntimeException ex) {
+            log.error("Cancelling order {} failed after releasing its stock, restoring the reservation", id, ex);
+            restoreQuietly(id, snapshot.lines());
+            if (ex instanceof BussinessException) {
+                throw ex;
+            }
+            throw translateDatabaseFailure(ex, HttpStatus.CONFLICT);
+        }
+    }
+
+    private record StatusChangeSnapshot(Integer version, List<ReservationLine> lines) {
+    }
+
+    private void requireStatusChangeAllowed(AuthenticatedUser caller, Order order, OrderStatus target) {
+        // Roles are exclusive upstream; this is defense in depth against self-service status changes.
+        if (order.getUserId().equals(caller.userId())) {
+            throw new BussinessException(HttpStatus.FORBIDDEN, "No puede cambiar el estado de sus propias órdenes");
+        }
+        requireValidTransition(order.getStatus(), target);
+    }
+
+    private Order writeStatus(AuthenticatedUser caller, Order order, OrderStatus target) {
+        order.setStatus(target);
+        order.setUpdatedBy(caller.userId());
+        order.touch();
+        // Flushing inside the transaction surfaces trigger failures here and refreshes the version.
+        return repository.saveAndFlush(order);
+    }
+
+    private static List<ReservationLine> reservationLines(Order order) {
+        return order.getItems().stream().map(i -> new ReservationLine(i.getProductId(), i.getQuantity())).toList();
+    }
+
+    private void restoreQuietly(UUID orderId, List<ReservationLine> lines) {
+        try {
+            productsClient.reserve(orderId, lines);
+        } catch (RuntimeException ex) {
+            log.error("Could not restore the stock reservation of order {}", orderId, ex);
         }
     }
 

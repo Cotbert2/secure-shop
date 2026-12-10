@@ -29,7 +29,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 class OrderServiceImplStatusTests {
 
 	private final OrderRepository repository = mock(OrderRepository.class);
-	private final OrderServiceImpl service = new OrderServiceImpl(repository, mock(ProductsClient.class),
+	private final ProductsClient productsClient = mock(ProductsClient.class);
+	private final OrderServiceImpl service = new OrderServiceImpl(repository, productsClient,
 			mock(UsersDirectoryClient.class), mock(ReferenceRegistry.class), mock(PlatformTransactionManager.class));
 
 	private final UUID orderId = UUID.randomUUID();
@@ -91,6 +92,30 @@ class OrderServiceImplStatusTests {
 
 		assertThatThrownBy(() -> service.changeStatus(operator, orderId, to(OrderStatus.CONFIRMED)))
 				.isInstanceOf(ConcurrencyFailureException.class);
+	}
+
+	@Test
+	void aVersionChangeBetweenTheReleaseAndTheWriteRestoresTheReservationAndConflicts() {
+		UUID productId = UUID.randomUUID();
+		Order before = pendingOrder();
+		before.setVersion(0);
+		before.getItems().get(0).setProductId(productId);
+		before.getItems().get(0).setQuantity(3);
+		Order after = new Order();
+		after.setId(orderId);
+		after.setUserId(before.getUserId());
+		after.setVersion(1);
+		after.addItem(new ec.edu.espe.order.entity.OrderItem());
+		when(repository.findByIdAndDeletedAtIsNull(orderId)).thenReturn(Optional.of(before), Optional.of(after));
+
+		assertThatThrownBy(() -> service.changeStatus(operator, orderId, to(OrderStatus.CANCELLED)))
+				.isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+
+		var order = org.mockito.Mockito.inOrder(productsClient);
+		order.verify(productsClient).release(orderId);
+		order.verify(productsClient).reserve(orderId, java.util.List.of(
+				new ec.edu.espe.order.client.ReservationLine(productId, 3)));
+		org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).saveAndFlush(any());
 	}
 
 }
