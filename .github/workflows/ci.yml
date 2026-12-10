@@ -70,8 +70,10 @@ jobs:
       - name: Build and start the applications and gateway
         run: docker compose --env-file .env.example up --build --detach --wait --wait-timeout 180
 
-      - name: Verify seeded accounts and products
+      - name: Verify seeded accounts, products and sample orders
         run: scripts/verify-seed.sh http://localhost:8088
+        env:
+          COMPOSE_ENV_FILE: .env.example
 
       - name: Verify order_db privilege separation
         run: scripts/verify-order-db-privileges.sh
@@ -87,8 +89,11 @@ jobs:
       - name: Install workspace dependencies
         run: npm ci
 
-      # Login throttle: the users service allows 5 logins per minute per client
-      # IP and then blocks that IP for 60 seconds. Budget on this runner:
+      # Login throttle: the users service allows 5 logins per minute per peer
+      # address and then blocks that address for 60 seconds. Behind the gateway
+      # the peer address is the gateway container for every client, so all
+      # gateway logins share one bucket. The orders seed logs in straight
+      # against users, so it spends none of this budget. Budget on this runner:
       # verify-seed 1 login, acceptance suite 3 logins, Postman collection 4
       # logins plus a last folder that trips the 429 block on purpose. The
       # suites therefore run one after the other, with a pause long enough for
