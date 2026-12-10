@@ -31,6 +31,7 @@ services:
 
   order-db:
     image: mysql:8.4
+    command: ["--log-bin-trust-function-creators=1"]
     environment:
       MYSQL_DATABASE: order_db
       MYSQL_USER: order_app
