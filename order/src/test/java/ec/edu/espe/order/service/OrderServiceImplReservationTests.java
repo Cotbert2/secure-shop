@@ -15,6 +15,8 @@ import ec.edu.espe.order.client.ProductInfo;
 import ec.edu.espe.order.client.ProductsClient;
 import ec.edu.espe.order.client.ReservationLine;
 import ec.edu.espe.order.client.UpstreamUnavailableException;
+import ec.edu.espe.order.client.UserDirectoryEntry;
+import ec.edu.espe.order.client.UsersDirectoryClient;
 import ec.edu.espe.order.dto.CreateOrderItemRequest;
 import ec.edu.espe.order.dto.CreateOrderRequest;
 import ec.edu.espe.order.entity.Order;
@@ -22,12 +24,16 @@ import ec.edu.espe.order.exception.BussinessException;
 import ec.edu.espe.order.exception.InsufficientStockException;
 import ec.edu.espe.order.exception.ProductUnavailableException;
 import ec.edu.espe.order.repository.OrderRepository;
+import ec.edu.espe.order.repository.ReferenceRegistry;
 import ec.edu.espe.order.service.impl.OrderServiceImpl;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.TransactionSystemException;
@@ -36,11 +42,19 @@ class OrderServiceImplReservationTests {
 
 	private final OrderRepository repository = mock(OrderRepository.class);
 	private final ProductsClient productsClient = mock(ProductsClient.class);
-	private final OrderServiceImpl service = new OrderServiceImpl(repository, productsClient);
+	private final UsersDirectoryClient usersClient = mock(UsersDirectoryClient.class);
+	private final ReferenceRegistry references = mock(ReferenceRegistry.class);
+	private final OrderServiceImpl service = new OrderServiceImpl(repository, productsClient, usersClient,
+			references, mock(PlatformTransactionManager.class));
 
 	private final UUID owner = UUID.randomUUID();
 	private final UUID mouse = UUID.randomUUID();
 	private final UUID keyboard = UUID.randomUUID();
+
+	@BeforeEach
+	void ownerIsAnActiveClient() {
+		when(usersClient.find(owner)).thenReturn(Optional.of(new UserDirectoryEntry(owner, true, List.of("CLIENTE"))));
+	}
 
 	private void catalogIsAvailable() {
 		when(productsClient.lookup(any())).thenReturn(List.of(

@@ -4,23 +4,27 @@ import ec.edu.espe.order.client.ProductInfo;
 import ec.edu.espe.order.client.ProductsClient;
 import ec.edu.espe.order.client.ReservationLine;
 import ec.edu.espe.order.client.UpstreamUnavailableException;
+import ec.edu.espe.order.client.UserDirectoryEntry;
+import ec.edu.espe.order.client.UsersDirectoryClient;
 import ec.edu.espe.order.dto.*;
 import ec.edu.espe.order.entity.Order;
 import ec.edu.espe.order.entity.OrderItem;
 import ec.edu.espe.order.entity.OrderStatus;
 import ec.edu.espe.order.exception.BussinessException;
+import ec.edu.espe.order.exception.DatabaseRules;
 import ec.edu.espe.order.exception.ProductUnavailableException;
 import ec.edu.espe.order.repository.OrderRepository;
+import ec.edu.espe.order.repository.ReferenceRegistry;
 import ec.edu.espe.order.service.OrderService;
-import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,19 +36,36 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderServiceImpl.class);
 
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999.99");
+    private static final String CLIENT_ROLE = "CLIENTE";
+
     private final OrderRepository repository;
     private final ProductsClient productsClient;
+    private final UsersDirectoryClient usersClient;
+    private final ReferenceRegistry references;
+    // Remote calls must never run inside a database transaction, so every write opens its own short one.
+    private final TransactionTemplate tx;
+
+    public OrderServiceImpl(OrderRepository repository, ProductsClient productsClient,
+                            UsersDirectoryClient usersClient, ReferenceRegistry references,
+                            PlatformTransactionManager transactionManager) {
+        this.repository = repository;
+        this.productsClient = productsClient;
+        this.usersClient = usersClient;
+        this.references = references;
+        this.tx = new TransactionTemplate(transactionManager);
+    }
 
     @Override
     public OrderResponse create(UUID ownerId, CreateOrderRequest request) {
 
         validateDistinctProducts(request.getItems());
+
+        UserDirectoryEntry owner = requireActiveClient(ownerId);
 
         Order order = new Order();
         // The id is assigned here so the stock reservation can be keyed by it before the order is persisted.
@@ -67,12 +88,21 @@ public class OrderServiceImpl implements OrderService {
 
         Order savedOrder;
         try {
-            // No outer transaction: save() opens its own short one and commit failures surface here.
-            savedOrder = repository.save(order);
+            // The references and the order commit together; commit failures surface from execute().
+            savedOrder = tx.execute(status -> {
+                references.registerUser(ownerId, owner.active(), owner.hasRole(CLIENT_ROLE));
+                for (OrderItem item : order.getItems()) {
+                    ProductInfo product = catalog.get(item.getProductId());
+                    references.registerProduct(product.productId(), product.sku(), product.active());
+                }
+                return repository.save(order);
+            });
         } catch (RuntimeException ex) {
             log.error("Persisting order {} failed, releasing its stock reservation", order.getId(), ex);
             releaseQuietly(order.getId());
-            throw new BussinessException(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno al crear la orden");
+            throw DatabaseRules.translate(ex, HttpStatus.UNPROCESSABLE_ENTITY).orElseGet(
+                    () -> new BussinessException(HttpStatus.INTERNAL_SERVER_ERROR,
+                            "Error interno al crear la orden"));
         }
 
         return toResponse(savedOrder);
@@ -126,6 +156,14 @@ public class OrderServiceImpl implements OrderService {
 
 
     //FUNCIONES AUXILIARES
+    private UserDirectoryEntry requireActiveClient(UUID userId) {
+        UserDirectoryEntry user = usersClient.find(userId).orElse(null);
+        if (user == null || !user.active() || !user.hasRole(CLIENT_ROLE)) {
+            throw new BussinessException(HttpStatus.FORBIDDEN, "El usuario no puede crear órdenes");
+        }
+        return user;
+    }
+
     private void reserveStock(Order order) {
         List<ReservationLine> lines = order.getItems().stream()
                 .map(i -> new ReservationLine(i.getProductId(), i.getQuantity()))
