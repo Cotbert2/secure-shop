@@ -69,6 +69,19 @@ class OrderCreationIntegrationTests extends AbstractOrderApiTests {
 	}
 
 	@Test
+	void aUsersAnswerForADifferentUserIs503AndWritesNothing() throws Exception {
+		authenticate("client-token", clientId, "CLIENTE");
+		expectUserLookupAnsweringFor(clientId, UUID.randomUUID());
+
+		createOrder(orderBody(UUID.randomUUID(), 1)).andExpect(status().isServiceUnavailable());
+
+		assertThat(reservations).isEmpty();
+		assertThat(count("SELECT COUNT(*) FROM orders")).isZero();
+		assertThat(count("SELECT COUNT(*) FROM order_items")).isZero();
+		assertThat(count("SELECT COUNT(*) FROM ref_users")).isZero();
+	}
+
+	@Test
 	void aUserUnknownToTheUsersServiceIsRejectedBeforeAnyReservation() throws Exception {
 		authenticate("client-token", clientId, "CLIENTE");
 		expectUserLookupStatus(clientId, HttpStatus.NOT_FOUND);

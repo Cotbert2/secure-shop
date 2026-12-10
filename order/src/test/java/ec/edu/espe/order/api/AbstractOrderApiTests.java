@@ -118,6 +118,13 @@ public abstract class AbstractOrderApiTests {
 						.formatted(userId, active, rolesJson), MediaType.APPLICATION_JSON));
 	}
 
+	/** The lookup of {@code requested} is answered with the record of another user. */
+	protected void expectUserLookupAnsweringFor(UUID requested, UUID answered) {
+		usersMock.expect(requestTo(ServiceStubs.USERS_URL + "/internal/v1/users/" + requested))
+				.andRespond(withSuccess("{\"userId\":\"%s\",\"active\":true,\"roles\":[\"CLIENTE\"]}"
+						.formatted(answered), MediaType.APPLICATION_JSON));
+	}
+
 	protected void expectUserLookupStatus(UUID userId, HttpStatus status) {
 		usersMock.expect(requestTo(ServiceStubs.USERS_URL + "/internal/v1/users/" + userId))
 				.andRespond(withStatus(status));

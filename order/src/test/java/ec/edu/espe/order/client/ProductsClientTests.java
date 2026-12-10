@@ -59,6 +59,29 @@ class ProductsClientTests {
 	}
 
 	@Test
+	void anAnswerWithAProductThatWasNotRequestedIsRejected() {
+		server.expect(requestTo(org.hamcrest.Matchers.startsWith("http://products.test/internal/v1/products")))
+				.andRespond(withSuccess("""
+						{"items":[
+						{"productId":"%s","sku":"SKU-9","name":"Other","unitPrice":"1.00","stock":1,"active":true}]}
+						""".formatted(UUID.randomUUID()), MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.lookup(List.of(first))).isInstanceOf(UpstreamUnavailableException.class);
+	}
+
+	@Test
+	void anAnswerThatRepeatsAProductIsRejected() {
+		server.expect(requestTo(org.hamcrest.Matchers.startsWith("http://products.test/internal/v1/products")))
+				.andRespond(withSuccess("""
+						{"items":[
+						{"productId":"%1$s","sku":"SKU-1","name":"Mouse","unitPrice":"1.00","stock":1,"active":true},
+						{"productId":"%1$s","sku":"SKU-1","name":"Mouse","unitPrice":"9.00","stock":1,"active":true}]}
+						""".formatted(first), MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.lookup(List.of(first))).isInstanceOf(UpstreamUnavailableException.class);
+	}
+
+	@Test
 	void anUnauthorizedAnswerIsReportedAsUnavailable() {
 		server.expect(requestTo(org.hamcrest.Matchers.startsWith("http://products.test/internal/v1/products")))
 				.andRespond(withStatus(HttpStatus.UNAUTHORIZED));

@@ -57,6 +57,10 @@ public class UsersDirectoryClient {
 		if (entry != null && entry.userId() == null) {
 			throw new UpstreamUnavailableException("Users service returned an unreadable user");
 		}
+		if (entry != null && !entry.userId().equals(userId)) {
+			// The answer must describe the user that was asked for, whatever the upstream says.
+			throw new UpstreamUnavailableException("Users service answered for a different user");
+		}
 		return Optional.ofNullable(entry);
 	}
 

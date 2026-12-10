@@ -5,7 +5,9 @@ import ec.edu.espe.order.exception.InsufficientStockException;
 import ec.edu.espe.order.exception.ProductIssueException;
 import ec.edu.espe.order.exception.ProductUnavailableException;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -62,7 +64,13 @@ public class ProductsClient {
 		if (body == null || body.items() == null) {
 			throw new UpstreamUnavailableException("Products service returned an unreadable answer");
 		}
+		Set<UUID> requested = Set.copyOf(productIds);
+		Set<UUID> seen = new HashSet<>();
 		for (ProductInfo item : body.items()) {
+			// Every item must be one that was asked for, and each product may appear only once.
+			if (item.productId() == null || !requested.contains(item.productId()) || !seen.add(item.productId())) {
+				throw new UpstreamUnavailableException("Products service returned an unexpected product");
+			}
 			if (item.productId() == null || item.sku() == null || item.name() == null || item.unitPrice() == null
 					|| item.unitPrice().stripTrailingZeros().scale() > 2) {
 				throw new UpstreamUnavailableException("Products service returned an invalid product");
