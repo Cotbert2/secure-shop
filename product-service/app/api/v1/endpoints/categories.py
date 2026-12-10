@@ -64,7 +64,7 @@ router = APIRouter(
     response_model=CategoryRead,
     status_code=status.HTTP_201_CREATED,
     summary="Crear categoría",
-    description=("Crea una nueva categoría. " "Requiere rol ADMIN u OPERADOR."),
+    description=("Crea una nueva categoría. " "Requiere rol ADMIN."),
 )
 def create_category_endpoint(
     payload: CategoryCreate,

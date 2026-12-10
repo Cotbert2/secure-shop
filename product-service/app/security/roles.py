@@ -13,22 +13,13 @@ READ_ROLES = (
 
 
 # Gestión de productos
-PRODUCT_WRITE_ROLES = (
-    ROLE_ADMIN,
-    ROLE_OPERATOR,
-)
+PRODUCT_WRITE_ROLES = (ROLE_ADMIN,)
 
 # Gestión de categorias
-CATEGORY_WRITE_ROLES = (
-    ROLE_ADMIN,
-    ROLE_OPERATOR,
-)
+CATEGORY_WRITE_ROLES = (ROLE_ADMIN,)
 
 # Gestión de relaciones producto-categoría
-PRODUCT_CATEGORY_WRITE_ROLES = (
-    ROLE_ADMIN,
-    ROLE_OPERATOR,
-)
+PRODUCT_CATEGORY_WRITE_ROLES = (ROLE_ADMIN,)
 
 
 # Operaciones administrativas

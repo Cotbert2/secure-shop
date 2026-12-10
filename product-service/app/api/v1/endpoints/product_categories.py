@@ -68,7 +68,6 @@ router = APIRouter(
 #
 # Seguridad:
 # ADMIN
-# OPERADOR
 # ============================================================
 
 
@@ -80,7 +79,7 @@ router = APIRouter(
     description=(
         "Crea una relación entre "
         "un producto y una categoría. "
-        "Requiere rol ADMIN u OPERADOR."
+        "Requiere rol ADMIN."
     ),
 )
 def create_product_category_endpoint(
@@ -343,7 +342,6 @@ def get_product_category_endpoint(
 #
 # Seguridad:
 # ADMIN
-# OPERADOR
 # ============================================================
 
 
@@ -355,7 +353,7 @@ def get_product_category_endpoint(
     description=(
         "Actualiza una relación entre "
         "producto y categoría. "
-        "Requiere rol ADMIN u OPERADOR."
+        "Requiere rol ADMIN."
     ),
 )
 def update_product_category_endpoint(
@@ -404,7 +402,6 @@ def update_product_category_endpoint(
 #
 # Seguridad:
 # ADMIN
-# OPERADOR
 # ============================================================
 
 
@@ -415,7 +412,7 @@ def update_product_category_endpoint(
     description=(
         "Elimina una relación entre "
         "producto y categoría. "
-        "Requiere rol ADMIN u OPERADOR."
+        "Requiere rol ADMIN."
     ),
 )
 def delete_product_category_endpoint(
