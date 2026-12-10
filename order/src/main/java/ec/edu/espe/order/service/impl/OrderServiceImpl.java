@@ -15,6 +15,7 @@ import ec.edu.espe.order.exception.BussinessException;
 import ec.edu.espe.order.exception.DatabaseRules;
 import ec.edu.espe.order.exception.PendingOrderLimitException;
 import ec.edu.espe.order.exception.ProductUnavailableException;
+import ec.edu.espe.order.logging.AuditLog;
 import ec.edu.espe.order.repository.OrderRepository;
 import ec.edu.espe.order.repository.ReferenceRegistry;
 import ec.edu.espe.order.security.AuthenticatedUser;
@@ -125,6 +126,7 @@ public class OrderServiceImpl implements OrderService {
                             "Error interno al crear la orden"));
         }
 
+        AuditLog.orderCreated(ownerId, savedOrder.getId(), savedOrder.getItems().size());
         return toResponse(savedOrder);
     }
 
@@ -143,6 +145,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = requireOrder(id);
         if (!canSeeEveryOrder(caller) && !order.getUserId().equals(caller.userId())) {
             // Someone else's order looks exactly like a missing one.
+            AuditLog.orderAccessDenied(caller.userId(), id);
             throw new BussinessException(HttpStatus.NOT_FOUND, "Orden no encontrada");
         }
         return toResponse(order);
@@ -157,11 +160,15 @@ public class OrderServiceImpl implements OrderService {
 
     private OrderResponse applyStatus(AuthenticatedUser caller, UUID id, OrderStatus target) {
         try {
-            return tx.execute(status -> {
+            OrderStatus[] previous = new OrderStatus[1];
+            OrderResponse response = tx.execute(status -> {
                 Order order = requireOrder(id);
                 requireStatusChangeAllowed(caller, order, target);
+                previous[0] = order.getStatus();
                 return toResponse(writeStatus(caller, order, target));
             });
+            AuditLog.statusChanged(caller.userId(), id, previous[0], target);
+            return response;
         } catch (BussinessException ex) {
             throw ex;
         } catch (RuntimeException ex) {
@@ -178,7 +185,7 @@ public class OrderServiceImpl implements OrderService {
         StatusChangeSnapshot snapshot = tx.execute(status -> {
             Order order = requireOrder(id);
             requireStatusChangeAllowed(caller, order, OrderStatus.CANCELLED);
-            return new StatusChangeSnapshot(order.getVersion(), reservationLines(order));
+            return new StatusChangeSnapshot(order.getVersion(), order.getStatus(), reservationLines(order));
         });
 
         try {
@@ -190,13 +197,15 @@ public class OrderServiceImpl implements OrderService {
         }
 
         try {
-            return tx.execute(status -> {
+            OrderResponse response = tx.execute(status -> {
                 Order order = requireOrder(id);
                 if (!order.getVersion().equals(snapshot.version())) {
                     throw new ObjectOptimisticLockingFailureException(Order.class, id);
                 }
                 return toResponse(writeStatus(caller, order, OrderStatus.CANCELLED));
             });
+            AuditLog.statusChanged(caller.userId(), id, snapshot.from(), OrderStatus.CANCELLED);
+            return response;
         } catch (RuntimeException ex) {
             log.error("Cancelling order {} failed after releasing its stock, restoring the reservation", id, ex);
             restoreQuietly(id, snapshot.lines());
@@ -207,12 +216,13 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private record StatusChangeSnapshot(Integer version, List<ReservationLine> lines) {
+    private record StatusChangeSnapshot(Integer version, OrderStatus from, List<ReservationLine> lines) {
     }
 
     private void requireStatusChangeAllowed(AuthenticatedUser caller, Order order, OrderStatus target) {
         // Roles are exclusive upstream; this is defense in depth against self-service status changes.
         if (order.getUserId().equals(caller.userId())) {
+            AuditLog.statusChangeDenied(caller.userId(), order.getId(), "OWN_ORDER");
             throw new BussinessException(HttpStatus.FORBIDDEN, "No puede cambiar el estado de sus propias órdenes");
         }
         requireValidTransition(order.getStatus(), target);
@@ -345,7 +355,7 @@ public class OrderServiceImpl implements OrderService {
             }
 
             try {
-                return tx.execute(status -> {
+                OrderResponse response = tx.execute(status -> {
                     Order order = requireEditableOrder(caller, orderId);
                     if (!order.getVersion().equals(snapshot.version())) {
                         throw new ObjectOptimisticLockingFailureException(Order.class, orderId);
@@ -353,6 +363,8 @@ public class OrderServiceImpl implements OrderService {
                     applyEdit(order, desired);
                     return toResponse(repository.saveAndFlush(order));
                 });
+                auditEdit(caller, orderId, snapshot, desired);
+                return response;
             } catch (RuntimeException ex) {
                 log.error("Editing order {} failed after reserving stock, restoring the reservation", orderId, ex);
                 restoreQuietly(orderId, previous);
@@ -364,10 +376,33 @@ public class OrderServiceImpl implements OrderService {
         });
     }
 
+    private static void auditEdit(AuthenticatedUser caller, UUID orderId, EditSnapshot before, DesiredOrder after) {
+        Map<UUID, LineState> existing = new HashMap<>();
+        before.lines().forEach(line -> existing.put(line.itemId(), line));
+        Set<UUID> kept = new HashSet<>();
+        int added = 0;
+        int changed = 0;
+        for (DesiredLine line : after.lines()) {
+            if (line.itemId() == null) {
+                added++;
+                continue;
+            }
+            kept.add(line.itemId());
+            LineState previous = existing.get(line.itemId());
+            if (previous != null && previous.quantity() != line.quantity()) {
+                changed++;
+            }
+        }
+        int removed = (int) existing.keySet().stream().filter(itemId -> !kept.contains(itemId)).count();
+        AuditLog.orderEdited(caller.userId(), orderId, added, changed, removed,
+                !java.util.Objects.equals(before.observations(), after.observations()));
+    }
+
     /** Loads the order for an edit: another client's order does not exist for the caller and only PENDING orders change. */
     private Order requireEditableOrder(AuthenticatedUser caller, UUID orderId) {
         Order order = requireOrder(orderId);
         if (!order.getUserId().equals(caller.userId())) {
+            AuditLog.orderAccessDenied(caller.userId(), orderId);
             throw new BussinessException(HttpStatus.NOT_FOUND, "Orden no encontrada");
         }
         requirePending(order);
@@ -457,6 +492,7 @@ public class OrderServiceImpl implements OrderService {
                 }
                 throw translateDatabaseFailure(ex, HttpStatus.CONFLICT);
             }
+            AuditLog.orderDeleted(caller.userId(), id);
             return null;
         });
     }
