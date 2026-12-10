@@ -182,6 +182,12 @@ gateway exposes it as `/api/v1/health/orders`.
 - `orders.updated_by CHAR(36) NULL` holds the acting user. `AFTER UPDATE ON
   orders`, when the status changes, inserts a row into
   `order_status_history(id, order_id, from_status, to_status, changed_by, changed_at)`.
+- `BEFORE UPDATE ON orders` (`trg_orders_bu_validate`): the owner
+  (`user_id`) cannot change; the status can only follow `PENDING -> CONFIRMED |
+  CANCELLED` and `CONFIRMED -> COMPLETED | CANCELLED`; and when the status
+  changes, `updated_by` must be present and different from the owner,
+  otherwise `SIGNAL SQLSTATE '45000'`. Soft delete and item edits do not
+  change the status, so they are not affected.
 - The orders service calls the procedures only after validating the user
   through `/auth/me` and the products through the internal lookup.
 
