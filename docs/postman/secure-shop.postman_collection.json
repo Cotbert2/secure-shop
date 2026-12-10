@@ -1,0 +1,2505 @@
+{
+  "info": {
+    "_postman_id": "ed8b3cfd-93c4-521b-b23f-29c8e822bb9e",
+    "name": "SecureShop - Secure orders demo",
+    "description": "Demo of the SecureShop secure orders flow through the Traefik gateway.\n\n## How to run\n\n1. Start the stack from the repository root: `docker compose --env-file .env.example up -d --build --wait`.\n2. Run the whole collection in order (Runner or `newman run`). Every request stores what the next one needs in collection variables, and every run creates a new client, so it can be repeated.\n3. Logins are limited to 5 per minute per IP (CWE-307). The demo account logins are skipped while their stored tokens are valid, so a run needs one login. Folder 08 trips the limit on purpose: after it, wait 60 seconds before running again.\n\n## Demo accounts (seeded on first start)\n\n| Role | Username | Password |\n|------|----------|----------|\n| ADMIN | jperez | ClaveSegura2026! |\n| OPERADOR | amendoza | ClaveSegura2026! |\n| CLIENTE | cvega | ClaveSegura2026! |\n\n## Stock websocket\n\nCollections cannot hold websocket requests, so open one by hand: New > WebSocket, URL `ws://localhost:8088/ws/stock`, connect, and send within 5 seconds:\n\n```json\n{ \"type\": \"auth\", \"token\": \"<paste the value of newClientToken>\" }\n```\n\nThe server answers `{\"type\":\"auth.ok\"}`. Keep it open while running folders 04, 06 and 07: every stock change arrives as `{\"type\":\"stock.updated\",\"productId\":\"...\",\"sku\":\"...\",\"stock\":8,\"at\":\"...\"}`. A connection that does not authenticate in 5 seconds, or that comes from an origin outside the allowlist, is closed with code 1008 (T-04).\n\n## Threat references\n\nRequest names cite the threat they demonstrate (T-01 to T-21, see docs/threat-model.md).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "id": "c88ef731-7e1d-50d7-aa92-fe818aae128d",
+      "name": "00 Health and gateway",
+      "description": "Liveness of every service through the Traefik gateway and the security headers it adds (T-10).",
+      "item": [
+        {
+          "id": "c3681b9f-4f90-555d-ad08-38af9ce08292",
+          "name": "Gateway and users health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('X-Frame-Options is DENY (T-10)', () => pm.response.to.have.header('X-Frame-Options', 'DENY'));",
+                  "pm.test('X-Content-Type-Options is nosniff (T-10)', () => pm.response.to.have.header('X-Content-Type-Options', 'nosniff'));",
+                  "pm.test('Content-Security-Policy is present', () => pm.response.to.have.header('Content-Security-Policy'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "acae95af-a022-5772-b87a-907b197905cc",
+          "name": "Products health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "products"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "7bfcfae8-5ab6-5ff3-8245-83e6dc270784",
+          "name": "Orders health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "db4ab03d-0585-57a9-b1a5-d4bd09a26201",
+      "name": "01 Auth",
+      "description": "Logs in the seeded demo accounts and stores their tokens in collection variables.",
+      "item": [
+        {
+          "id": "cc11b467-3976-5033-8f51-01902a676ce9",
+          "name": "Login ADMIN (jperez)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Skipped while the stored token is still valid.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{adminUser}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip the login while the stored token is valid: logins are limited to 5 per minute per IP (CWE-307).",
+                  "const token = pm.collectionVariables.get('adminToken');",
+                  "if (token) {",
+                  "  try {",
+                  "    let part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "    while (part.length % 4) { part += '='; }",
+                  "    const claims = JSON.parse(CryptoJS.enc.Base64.parse(part).toString(CryptoJS.enc.Utf8));",
+                  "    if (claims.exp * 1000 > Date.now() + 60000) { pm.execution.skipRequest(); }",
+                  "  } catch (error) {",
+                  "    console.log('stored token is not a JWT, logging in again');",
+                  "  }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('user has the ADMIN role', () => pm.expect(body.user.roles).to.include('ADMIN'));",
+                  "pm.collectionVariables.set('adminToken', body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "99417f12-0eef-5193-a44b-b8b99537d26f",
+          "name": "Login OPERADOR (amendoza)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Skipped while the stored token is still valid.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{operatorUser}}\",\n  \"password\": \"{{operatorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip the login while the stored token is valid: logins are limited to 5 per minute per IP (CWE-307).",
+                  "const token = pm.collectionVariables.get('operatorToken');",
+                  "if (token) {",
+                  "  try {",
+                  "    let part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "    while (part.length % 4) { part += '='; }",
+                  "    const claims = JSON.parse(CryptoJS.enc.Base64.parse(part).toString(CryptoJS.enc.Utf8));",
+                  "    if (claims.exp * 1000 > Date.now() + 60000) { pm.execution.skipRequest(); }",
+                  "  } catch (error) {",
+                  "    console.log('stored token is not a JWT, logging in again');",
+                  "  }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('user has the OPERADOR role', () => pm.expect(body.user.roles).to.include('OPERADOR'));",
+                  "pm.collectionVariables.set('operatorToken', body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "222fe4b8-7368-5fff-bb73-33f5701760c1",
+          "name": "Login CLIENTE (cvega)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Skipped while the stored token is still valid.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{clientUser}}\",\n  \"password\": \"{{clientPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Skip the login while the stored token is valid: logins are limited to 5 per minute per IP (CWE-307).",
+                  "const token = pm.collectionVariables.get('clientToken');",
+                  "if (token) {",
+                  "  try {",
+                  "    let part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "    while (part.length % 4) { part += '='; }",
+                  "    const claims = JSON.parse(CryptoJS.enc.Base64.parse(part).toString(CryptoJS.enc.Utf8));",
+                  "    if (claims.exp * 1000 > Date.now() + 60000) { pm.execution.skipRequest(); }",
+                  "  } catch (error) {",
+                  "    console.log('stored token is not a JWT, logging in again');",
+                  "  }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('user has the CLIENTE role', () => pm.expect(body.user.roles).to.include('CLIENTE'));",
+                  "pm.collectionVariables.set('clientToken', body.accessToken);",
+                  "pm.collectionVariables.set('clientUserId', body.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0b1f4c4d-90be-5b76-8c1e-866567e8a272",
+          "name": "Who am I (CLIENTE)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('returns the caller id', () => pm.expect(pm.response.json().userId).to.eql(pm.collectionVariables.get('clientUserId')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3d23443b-1d36-5f9c-b387-dee10c54fa7c",
+      "name": "02 Users and roles (ADMIN)",
+      "description": "ADMIN registers a brand-new client. The CLIENTE and OPERADOR roles are mutually exclusive (T-18): the API answers 409 and a users_db trigger enforces the same rule.",
+      "item": [
+        {
+          "id": "eccf66d7-c238-5d1d-82c3-53373c06f4b3",
+          "name": "List roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roles?page=1&limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roles"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const byName = Object.fromEntries(pm.response.json().data.map((r) => [r.rol, r.id]));",
+                  "pm.test('CLIENTE and OPERADOR exist', () => { pm.expect(byName.CLIENTE).to.be.ok; pm.expect(byName.OPERADOR).to.be.ok; });",
+                  "pm.collectionVariables.set('roleIdCliente', byName.CLIENTE);",
+                  "pm.collectionVariables.set('roleIdOperador', byName.OPERADOR);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "7225e83c-3fa7-513e-8a0e-48b3a49e2e03",
+          "name": "Create user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Random cedula, email and phone on every run. The initial password is the cedula.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cedula\": \"{{newUserCedula}}\",\n  \"nombres\": \"{{newUserNombres}}\",\n  \"apellidos\": \"{{newUserApellidos}}\",\n  \"fechaNacimiento\": \"1995-01-01\",\n  \"email\": \"{{newUserEmail}}\",\n  \"telefono\": \"{{newUserTelefono}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const digits = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');",
+                  "const letters = (n) => Array.from({ length: n }, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');",
+                  "const suffix = letters(6);",
+                  "pm.collectionVariables.set('newUserCedula', digits(10));",
+                  "pm.collectionVariables.set('newUserNombres', 'Demo ' + suffix);",
+                  "pm.collectionVariables.set('newUserApellidos', 'Cliente ' + suffix);",
+                  "pm.collectionVariables.set('newUserEmail', 'demo-' + pm.variables.replaceIn('{{$guid}}') + '@example.com');",
+                  "pm.collectionVariables.set('newUserTelefono', '09' + digits(8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', () => pm.response.to.have.status(201));",
+                  "const user = pm.response.json();",
+                  "pm.test('returns id and generated username', () => { pm.expect(user.id).to.be.ok; pm.expect(user.username).to.be.ok; });",
+                  "pm.collectionVariables.set('newUserId', user.id);",
+                  "pm.collectionVariables.set('newUserUsername', user.username);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "adf64685-dfa7-5561-9d59-3785c5d67ac4",
+          "name": "Assign CLIENTE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/user-roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "user-roles"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{newUserId}}\",\n  \"roleId\": \"{{roleIdCliente}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 2xx', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1be84872-a4f5-5ba9-88cf-9c09366f9599",
+          "name": "Assign OPERADOR to the same user is rejected (T-18)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/user-roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "user-roles"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{newUserId}}\",\n  \"roleId\": \"{{roleIdOperador}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409: CLIENTE and OPERADOR are mutually exclusive', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "11f565c0-cc7e-573c-a113-2a6060b47c8f",
+          "name": "Login new CLIENTE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{newUserUsername}}\",\n  \"password\": \"{{newUserCedula}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('login is not throttled (after folder 08 wait 60 s)', () => pm.expect(pm.response.code).to.not.eql(429));",
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('roles are exactly [CLIENTE]', () => pm.expect(body.user.roles).to.eql(['CLIENTE']));",
+                  "pm.collectionVariables.set('newClientToken', body.accessToken);",
+                  "pm.collectionVariables.set('newClientUserId', body.user.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c20e93d3-b7a5-5f23-81f9-8e986e583ce8",
+      "name": "03 Products",
+      "description": "Picks an active product with 3 <= stock <= 99 and remembers its stock and price.\n\nOpen the stock websocket now to watch the decrements live (see the collection description).",
+      "item": [
+        {
+          "id": "4514dda2-1f34-5f53-804a-a9452668d82e",
+          "name": "List products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const products = pm.response.json();",
+                  "const product = products.find((p) => p.estado !== false && p.stock >= 3 && p.stock <= 99);",
+                  "pm.test('an active product with 3 <= stock <= 99 exists', () => pm.expect(product).to.be.ok);",
+                  "pm.collectionVariables.set('productId', product.id);",
+                  "pm.collectionVariables.set('productSku', product.sku);",
+                  "pm.collectionVariables.set('productPrice', product.precio_venta);",
+                  "pm.collectionVariables.set('productStockBefore', product.stock);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "fbd0b840-3f05-5d16-98af-07e8f7bb3358",
+          "name": "Get product",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('sku matches', () => pm.expect(pm.response.json().sku).to.eql(pm.collectionVariables.get('productSku')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e4a4ac4f-c736-5385-b133-a0d2230e942f",
+      "name": "04 Client orders (CLIENTE)",
+      "description": "The new client creates an order. The owner comes from the token and the prices from the products service (T-03, T-05). Every quantity change is applied to the real product stock (T-09).",
+      "item": [
+        {
+          "id": "cc55ab85-c5ff-5cc0-84d5-d9f165bd5769",
+          "name": "Create order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"observations\": \"Postman demo\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"quantity\": 2 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', () => pm.response.to.have.status(201));",
+                  "const order = pm.response.json();",
+                  "const price = Number(pm.collectionVariables.get('productPrice'));",
+                  "pm.collectionVariables.set('orderId', order.id);",
+                  "pm.collectionVariables.set('itemId', order.items[0].id);",
+                  "pm.test('status is PENDING', () => pm.expect(order.status).to.eql('PENDING'));",
+                  "pm.test('owner comes from the token (T-03)', () => pm.expect(order.userId).to.eql(pm.collectionVariables.get('newClientUserId')));",
+                  "pm.test('unit price set by the server (T-05)', () => pm.expect(Number(order.items[0].unitPrice)).to.eql(price));",
+                  "pm.test('total is 2 x price', () => pm.expect(Math.round(Number(order.total) * 100)).to.eql(2 * Math.round(price * 100)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d57fc0cc-0114-54bd-9e6d-a554ea90f59c",
+          "name": "Stock decreased by 2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const before = Number(pm.collectionVariables.get('productStockBefore'));",
+                  "const stock = pm.response.json().stock;",
+                  "pm.test('stock is before - 2', () => pm.expect(stock).to.eql(before - 2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "660bc727-7054-51a6-b724-1b3c3b421ece",
+          "name": "List my orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().content;",
+                  "pm.test('only own orders are listed (T-13)', () => rows.forEach((o) => pm.expect(o.userId).to.eql(pm.collectionVariables.get('newClientUserId'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "92cb68c9-54ea-561d-ae17-2d5d241e4e27",
+          "name": "Get my order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3ecdd050-0c98-588d-8d77-a2ae131ab04f",
+          "name": "Change item quantity to 3",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/items/{{itemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "items",
+                "{{itemId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('quantity is 3', () => pm.expect(pm.response.json().items[0].quantity).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c583b8dc-baf4-533e-bec6-ea1b47a403b6",
+          "name": "Stock decreased by 3 in total (T-09)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const before = Number(pm.collectionVariables.get('productStockBefore'));",
+                  "const stock = pm.response.json().stock;",
+                  "pm.test('stock is before - 3', () => pm.expect(stock).to.eql(before - 3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "4f5b0bba-5b3a-5bec-9fa1-d47b346a1be6",
+          "name": "Another CLIENTE cannot read this order (T-13)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404 for an order of another client', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "339704b4-12a1-5f2d-86d9-380ce2cd8d6b",
+      "name": "05 Abuse cases",
+      "description": "Each request is an attack that must fail. The expected status code is the control working.",
+      "item": [
+        {
+          "id": "5ac120ea-02f7-5def-b2f1-fd05d4adb54c",
+          "name": "Orders without a token (T-01)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "63aa6d8f-8edb-58ce-b70a-fcd8f2410fb9",
+          "name": "Internal API through the gateway (T-02)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/internal/v1/products?ids={{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "ids",
+                  "value": "{{productId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404: internal routes are not published', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "63e850b8-4d2c-560f-9d68-ec730831f53f",
+          "name": "Owner in the body is rejected (T-03)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{clientUserId}}\",\n  \"items\": [ { \"productId\": \"{{productId}}\", \"quantity\": 1 } ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e8ab8ff9-7166-56ef-8032-e32941f0bd19",
+          "name": "Price in the body is rejected (T-05)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [ { \"productId\": \"{{productId}}\", \"quantity\": 1, \"unitPrice\": \"0.01\" } ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "edd40be9-27c9-5ae5-8ba9-82669aa65807",
+          "name": "Unknown product (T-06)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [ { \"productId\": \"{{$guid}}\", \"quantity\": 1 } ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5a5ea754-d648-5167-9b72-b843def229e4",
+          "name": "Quantity above stock (T-08)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The selected product has at most 99 units, so 100 always exceeds the stock.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [ { \"productId\": \"{{productId}}\", \"quantity\": 100 } ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "15e7a37d-1e06-5467-8def-b42185a1ae77",
+          "name": "ADMIN cannot create orders (T-17)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [ { \"productId\": \"{{productId}}\", \"quantity\": 1 } ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "a385f545-7ca3-5785-8470-6ab004f1014c",
+          "name": "OPERADOR cannot list users (T-19)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6d37ceec-e8a0-5029-aac0-bc2291349852",
+          "name": "OPERADOR can still read its own identity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "afaa0557-3f1d-50ed-89e8-afb16c10e6b8",
+          "name": "CLIENTE cannot change order status (T-17)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f2fe6baa-d744-561b-9019-926cdd9912eb",
+          "name": "ADMIN cannot change order status (T-17)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "42bd5283-1af4-5660-9134-04d539212a3e",
+          "name": "Body above 1 MiB (T-15)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The pre-request script replaces the body with a 1.1 MB payload.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const payload = { observations: 'x'.repeat(1100000), items: [{ productId: pm.collectionVariables.get('productId'), quantity: 1 }] };",
+                  "pm.request.body.update(JSON.stringify(payload));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 413: the gateway caps request bodies at 1 MiB', () => pm.response.to.have.status(413));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "09891973-0fae-50be-92e9-be7fd96d894f",
+      "name": "06 Operator flow (OPERADOR)",
+      "description": "The OPERADOR only changes order status. Once confirmed, the client can no longer edit the order. Cancelling releases the reservation and the stock returns to its original value (T-07, T-16).",
+      "item": [
+        {
+          "id": "364a8886-4325-502f-8372-7a0e81956f22",
+          "name": "Confirm order",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status is CONFIRMED', () => pm.expect(pm.response.json().status).to.eql('CONFIRMED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "82a03892-e52d-5182-9b57-0e8f6ab89211",
+          "name": "CLIENTE cannot edit a confirmed order (T-07)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/items/{{itemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "items",
+                "{{itemId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5482686d-7f1d-5088-ba91-f6ac4e8ea4da",
+          "name": "Invalid transition back to PENDING (T-07)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PENDING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "95685140-bbc4-5872-b9a7-60df40b1ff43",
+          "name": "Cancel order",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status is CANCELLED', () => pm.expect(pm.response.json().status).to.eql('CANCELLED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "cff07f42-d01c-5d79-bbbe-742f259023e4",
+          "name": "Stock restored (T-16)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const before = Number(pm.collectionVariables.get('productStockBefore'));",
+                  "const stock = pm.response.json().stock;",
+                  "pm.test('stock is back to its original value', () => pm.expect(stock).to.eql(before));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c202180e-598e-5482-82da-a71bcd150304",
+      "name": "07 Soft delete (CLIENTE)",
+      "description": "A pending order can be deleted by its owner. It disappears from the API and its stock is released.",
+      "item": [
+        {
+          "id": "bcbe4411-d294-56cc-ab7e-e2360017923f",
+          "name": "Create a second order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [ { \"productId\": \"{{productId}}\", \"quantity\": 1 } ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('secondOrderId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "db4e3ba6-4501-59ad-ba49-c50f82e5a205",
+          "name": "Stock decreased by 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const before = Number(pm.collectionVariables.get('productStockBefore'));",
+                  "const stock = pm.response.json().stock;",
+                  "pm.test('stock is before - 1', () => pm.expect(stock).to.eql(before - 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "13fe03b1-04ca-5a7e-ab61-40582cf1a17e",
+          "name": "Delete the second order",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{secondOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{secondOrderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "032b886f-09aa-550d-9689-779d00726782",
+          "name": "Deleted order is gone",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{secondOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{secondOrderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9a196fbc-a0c1-51ed-8843-be7bb152cedb",
+          "name": "Stock restored after delete",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newClientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const before = Number(pm.collectionVariables.get('productStockBefore'));",
+                  "const stock = pm.response.json().stock;",
+                  "pm.test('stock is back to its original value', () => pm.expect(stock).to.eql(before));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e0f31fd8-753a-56af-b5ba-b643dd1c04b3",
+      "name": "08 Brute force (run last)",
+      "description": "Five wrong passwords are sent before this request, so the sixth attempt is throttled. Logins from this IP stay blocked for 60 seconds: wait one minute before running the collection again.",
+      "item": [
+        {
+          "id": "e3b2fede-4698-5e59-b8ae-05cd2ca6e8b2",
+          "name": "Sixth failed login is throttled (CWE-307)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{clientUser}}\",\n  \"password\": \"wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const url = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/auth/login';",
+                  "const wrong = JSON.stringify({ identifier: pm.collectionVariables.get('clientUser'), password: 'wrong-password' });",
+                  "const attempt = (left) => {",
+                  "  if (left === 0) { return; }",
+                  "  pm.sendRequest({ url, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: wrong } }, () => attempt(left - 1));",
+                  "};",
+                  "attempt(5);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 429: at most 5 logins per minute per IP', () => pm.response.to.have.status(429));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8088",
+      "type": "string"
+    },
+    {
+      "key": "adminUser",
+      "value": "jperez",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "ClaveSegura2026!",
+      "type": "string"
+    },
+    {
+      "key": "operatorUser",
+      "value": "amendoza",
+      "type": "string"
+    },
+    {
+      "key": "operatorPassword",
+      "value": "ClaveSegura2026!",
+      "type": "string"
+    },
+    {
+      "key": "clientUser",
+      "value": "cvega",
+      "type": "string"
+    },
+    {
+      "key": "clientPassword",
+      "value": "ClaveSegura2026!",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "operatorToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clientToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clientUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleIdCliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleIdOperador",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newUserCedula",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newUserNombres",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newUserApellidos",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newUserEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newUserTelefono",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newUserUsername",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newClientToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newClientUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productSku",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productPrice",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productStockBefore",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "itemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondOrderId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
