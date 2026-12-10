@@ -6,6 +6,11 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  data:
+    web:
+      pageable:
+        # Listings never return more than this many rows, whatever the client asks for.
+        max-page-size: 50
   jackson:
     deserialization:
       fail-on-unknown-properties: true
