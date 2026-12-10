@@ -113,4 +113,28 @@ class OrderStatusIntegrationTests extends AbstractOrderApiTests {
 		changeStatus("op", deleted, statusBody("CONFIRMED")).andExpect(status().isNotFound());
 	}
 
+	@Test
+	void anOperatorCannotChangeTheStatusOfAnOrderTheyOwn() throws Exception {
+		UUID ownOrder = seedOrder(operator, "PENDING");
+		authenticate("op", operator, "OPERADOR");
+		authenticate("op", operator, "OPERADOR");
+
+		changeStatus("op", ownOrder, statusBody("CONFIRMED")).andExpect(status().isForbidden());
+		// The ownership rule is checked before the transition rule.
+		changeStatus("op", ownOrder, statusBody("COMPLETED")).andExpect(status().isForbidden());
+
+		assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE id = ?", String.class,
+				ownOrder.toString())).isEqualTo("PENDING");
+		assertThat(count("SELECT COUNT(*) FROM order_status_history WHERE order_id = ?", ownOrder.toString()))
+				.isZero();
+	}
+
+	@Test
+	void anOperatorStillChangesOrdersOfOtherUsers() throws Exception {
+		UUID otherOrder = seedOrder(client, "PENDING");
+		authenticate("op", operator, "OPERADOR");
+
+		changeStatus("op", otherOrder, statusBody("CONFIRMED")).andExpect(status().isOk());
+	}
+
 }

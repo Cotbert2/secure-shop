@@ -139,6 +139,11 @@ public class OrderServiceImpl implements OrderService {
         try {
             return tx.execute(status -> {
                 Order order = requireOrder(id);
+                // Roles are exclusive upstream; this is defense in depth against self-service status changes.
+                if (order.getUserId().equals(caller.userId())) {
+                    throw new BussinessException(HttpStatus.FORBIDDEN,
+                            "No puede cambiar el estado de sus propias órdenes");
+                }
                 requireValidTransition(order.getStatus(), request.getStatus());
                 order.setStatus(request.getStatus());
                 order.setUpdatedBy(caller.userId());
