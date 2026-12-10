@@ -141,6 +141,10 @@ def make_product(engine: Engine, client: TestClient) -> Iterator[Callable[..., d
     if created:
         with engine.begin() as connection:
             connection.execute(
+                text("DELETE FROM stock_reservations WHERE product_id = ANY(:ids)"),
+                {"ids": created},
+            )
+            connection.execute(
                 text("DELETE FROM products WHERE id = ANY(:ids)"),
                 {"ids": created},
             )
