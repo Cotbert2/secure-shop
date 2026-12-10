@@ -1,0 +1,21 @@
+{
+  "name": "orders",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "./mvnw -B -q -DskipTests package",
+        "cwd": "order"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "./mvnw -B verify",
+        "cwd": "order"
+      }
+    }
+  }
+}
