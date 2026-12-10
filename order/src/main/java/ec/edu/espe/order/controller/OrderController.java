@@ -72,6 +72,12 @@ public class OrderController {
         return service.removeItem(caller, id, itemId);
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void softDelete(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id) {
+        service.softDelete(caller, id);
+    }
+
     @GetMapping("/{id}")
     public OrderResponse findById(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id) {
         return service.findById(caller, id);

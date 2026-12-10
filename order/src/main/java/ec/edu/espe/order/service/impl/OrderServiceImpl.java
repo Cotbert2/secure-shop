@@ -30,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -406,8 +407,45 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public void softDelete(UUID id) {
+    public void softDelete(AuthenticatedUser caller, UUID id) {
+        locks.withLock(id, () -> {
+            EditSnapshot snapshot = tx.execute(status -> {
+                Order order = requireEditableOrder(caller, id);
+                return new EditSnapshot(order.getVersion(), order.getObservations(), order.getItems().stream()
+                        .map(i -> new LineState(i.getId(), i.getProductId(), i.getQuantity())).toList());
+            });
+            List<ReservationLine> previous = snapshot.lines().stream()
+                    .map(l -> new ReservationLine(l.productId(), l.quantity())).toList();
 
+            try {
+                productsClient.release(id);
+            } catch (UpstreamUnavailableException ex) {
+                // The answer was lost, so the release may have been applied even though the order is kept.
+                restoreQuietly(id, previous);
+                throw ex;
+            }
+
+            try {
+                tx.executeWithoutResult(status -> {
+                    Order order = requireEditableOrder(caller, id);
+                    if (!order.getVersion().equals(snapshot.version())) {
+                        throw new ObjectOptimisticLockingFailureException(Order.class, id);
+                    }
+                    order.setDeletedAt(Instant.now());
+                    order.setUpdatedBy(caller.userId());
+                    order.touch();
+                    repository.saveAndFlush(order);
+                });
+            } catch (RuntimeException ex) {
+                log.error("Deleting order {} failed after releasing its stock, restoring the reservation", id, ex);
+                restoreQuietly(id, previous);
+                if (ex instanceof BussinessException) {
+                    throw ex;
+                }
+                throw translateDatabaseFailure(ex, HttpStatus.CONFLICT);
+            }
+            return null;
+        });
     }
 
 
