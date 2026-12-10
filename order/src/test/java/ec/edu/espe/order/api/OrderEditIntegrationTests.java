@@ -325,7 +325,9 @@ class OrderEditIntegrationTests extends AbstractOrderApiTests {
 	@Test
 	void aDatabaseRejectionAfterTheReservationRestoresThePreviousQuantities() throws Exception {
 		UUID orderId = orderWithMouse("PENDING", 2);
-		ProductStub broken = ProductStub.of("SKU-X", "-1.00");
+		// A blank SKU passes the products answer validation; sp_register_product_ref rejects it (SIGNAL 45000)
+		// after the stock was reserved.
+		ProductStub broken = ProductStub.of(" ", "1.00");
 		authenticate("client", client, "CLIENTE");
 		expectProductLookup(broken);
 		expectReservationOk();

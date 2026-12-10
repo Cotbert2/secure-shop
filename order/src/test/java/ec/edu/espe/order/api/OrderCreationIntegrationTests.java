@@ -112,25 +112,18 @@ class OrderCreationIntegrationTests extends AbstractOrderApiTests {
 	}
 
 	@Test
-	void aCheckConstraintViolationIsAClean422AndTheReservationIsCompensated() throws Exception {
+	void aNegativePriceFromProductsIs503BeforeAnyReservationAndWritesNothing() throws Exception {
 		ProductStub broken = ProductStub.of("SKU-9", "-5.00");
 		authenticate("client-token", clientId, "CLIENTE");
 		expectUserLookup(clientId, true, "CLIENTE");
 		expectProductLookup(broken);
-		expectReservationOk();
-		expectReservationOk();
 
-		createOrder(orderBody(broken.id(), 1))
-				.andExpect(status().isUnprocessableEntity())
-				.andExpect(jsonPath("$.status").value(422))
-				.andExpect(jsonPath("$.message").value(not(containsString("SQL"))))
-				.andExpect(jsonPath("$.message").value(not(containsString("constraint"))));
+		createOrder(orderBody(broken.id(), 1)).andExpect(status().isServiceUnavailable());
 
-		assertThat(reservations).hasSize(2);
-		assertThat(reservations.get(1).orderId()).isEqualTo(reservations.get(0).orderId());
-		assertThat(reservations.get(1).quantities()).isEmpty();
+		assertThat(reservations).isEmpty();
 		assertThat(count("SELECT COUNT(*) FROM orders")).isZero();
-		assertThat(count("SELECT COUNT(*) FROM ref_users")).isZero();
+		assertThat(count("SELECT COUNT(*) FROM order_items")).isZero();
+		assertThat(count("SELECT COUNT(*) FROM ref_products")).isZero();
 	}
 
 	@Test
