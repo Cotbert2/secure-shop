@@ -14,38 +14,38 @@ http:
         Path(`/api/v1/auth/email-code/verify`) ||
         Path(`/api/v1/users/register`)
       priority: 100
-      middlewares: [rate-limit]
+      middlewares: [rate-limit, body-limit]
       service: users
 
     users:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/(auth|users|roles|modulos|menus|user-roles)(/|$)`)
       priority: 10
-      middlewares: [rate-limit, auth]
+      middlewares: [rate-limit, body-limit, auth]
       service: users
 
     products:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/(products|categories|product-categories)(/|$)`)
-      middlewares: [rate-limit, auth]
+      middlewares: [rate-limit, body-limit, auth]
       service: products
 
     products-health:
       entryPoints: [web]
       rule: Path(`/api/v1/health/products`)
-      middlewares: [rate-limit, products-health-path]
+      middlewares: [rate-limit, body-limit, products-health-path]
       service: products
 
     orders-health:
       entryPoints: [web]
       rule: Path(`/api/v1/health/orders`)
-      middlewares: [rate-limit, orders-health-path]
+      middlewares: [rate-limit, body-limit, orders-health-path]
       service: orders
 
     orders:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/orders(/|$)`)
-      middlewares: [rate-limit, auth]
+      middlewares: [rate-limit, body-limit, auth]
       service: orders
 
     frontend:
@@ -80,6 +80,12 @@ http:
         address: http://users:3001/api/v1/auth/me
         authRequestHeaders:
           - Authorization
+
+    # Request bodies above 1 MiB are rejected with 413 before reaching a
+    # backend. Placed right after rate-limit on every /api router.
+    body-limit:
+      buffering:
+        maxRequestBodyBytes: 1048576
 
     products-health-path:
       replacePath:
