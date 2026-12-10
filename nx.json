@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "neverConnectToCloud": true,
+  "analytics": false,
+  "defaultBase": "main",
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*"],
+    "production": ["default", "!{projectRoot}/**/test/**", "!{projectRoot}/**/tests/**", "!{projectRoot}/**/*.spec.ts"]
+  },
+  "targetDefaults": {
+    "build": { "cache": true, "inputs": ["production", "^production"] },
+    "lint": { "cache": true, "inputs": ["default"] },
+    "test": { "cache": true, "inputs": ["default", "^production"] },
+    "e2e": { "cache": false }
+  }
+}

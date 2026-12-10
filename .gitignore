@@ -4,3 +4,7 @@
 /usuarios-demo.txt
 /credentials/
 client_secret_*.json
+
+# Nx workspace
+/node_modules/
+/.nx/
