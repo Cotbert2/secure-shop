@@ -14,6 +14,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { EmailCodeDto, GoogleCompleteDto, GoogleRegisterDto } from './verification.dto.js';
 import { Throttle } from '@nestjs/throttler';
+import { authMeRateLimit } from '../config/rate-limits.js';
 import { AuthService } from './auth.service.js';
 import { Public } from './decorators/public/public.decorator.js';
 import { LoginDto } from './dto/login.dto/login.dto.js';
@@ -107,8 +108,12 @@ export class AuthController {
    * Requiere JWT.
    *
    * No requiere rol particular.
+   *
+   * Called by the gateway and every other service on each request, so it
+   * has its own limit instead of the generic one.
    */
   @Get('me')
+  @Throttle({ default: { limit: authMeRateLimit, ttl: 60_000 } })
   me(
     @CurrentUser()
     user: AuthenticatedUser,

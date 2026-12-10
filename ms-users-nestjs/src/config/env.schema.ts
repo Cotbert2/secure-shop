@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_AUTH_ME_RATE_LIMIT_MAX } from './rate-limits.js';
 
 const optionalSecret = z.preprocess(value => value === '' ? undefined : value, z.string().min(1).optional());
 
@@ -30,6 +31,13 @@ export const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
 
   RATE_LIMIT_BLOCK_MS: z.coerce.number().int().positive().default(60000),
+
+  /*
+   * Token introspection (GET /auth/me) is called for every request by the
+   * gateway and the other services, so it has its own, higher limit per
+   * minute and IP.
+   */
+  AUTH_ME_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(DEFAULT_AUTH_ME_RATE_LIMIT_MAX),
 
   /*
    * JWT
