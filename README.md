@@ -27,6 +27,13 @@ behind a single Traefik gateway, and each service owns its own database.
 
 Internal `/internal/v1/*` endpoints are never routed by the gateway.
 
+## Team
+
+| Member | Contributions |
+|--------|---------------|
+| Mateo Jarén García Galarza | Orders microservice: order API, roles and ownership rules, input validation, server-side prices and totals, stock reservation client. `order_db`: Flyway migrations, constraints, triggers, stored procedures, migration and runtime accounts. Correlation ids and audit log in orders. Orders seed. Orders tests: integration, rollback and database state after rejected requests. |
+| Carlos Campoverde | STRIDE threat model and CWE mapping. API gateway: Traefik routes, forward auth, rate limit, body limit, security headers. Users service controls: `CLIENTE`/`OPERADOR` exclusivity, login throttling, request id. Products service: stock reservations, stock movements and the stock websocket. End-to-end acceptance suite, Postman collection and CI workflow. Documentation and test evidence. |
+
 ## Prerequisites
 
 - Docker with Compose v2 (`docker compose`).
