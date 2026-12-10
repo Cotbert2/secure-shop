@@ -30,6 +30,7 @@ abstract class AbstractDatabaseTests {
 
 	@AfterEach
 	void cleanDatabase() {
+		jdbc.update("DELETE FROM order_status_history");
 		jdbc.update("DELETE FROM order_items");
 		jdbc.update("DELETE FROM orders");
 		jdbc.update("DELETE FROM ref_products");
