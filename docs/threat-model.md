@@ -1,23 +1,28 @@
 # SecureShop threat model (STRIDE + CWE)
 
-This document applies STRIDE to the SecureShop monorepo, catalogs every threat
-with a CWE weakness, and maps each threat to the control that removes it, the
-planned commit that implements the control, and the test that proves it. The
-controls implement the frozen design in [contracts.md](contracts.md); section
-numbers below (for example "contracts 6") refer to that document.
+This document applies STRIDE to the orders microservice of SecureShop. It
+catalogs every threat with a CWE weakness and maps each one to the control that
+removes it, the place in the code or in the database where that control lives,
+and the test that proves it. The controls implement the frozen design in
+[contracts.md](contracts.md); section numbers such as "contracts 6" refer to
+that document.
 
-The starting point is the code at the time of writing: the orders service has no
-authentication or authorization, accepts `userId`, `unitPrice`, `productSku` and
-`productName` from the request body, creates its schema with
-`ddl-auto: update`, and ships `spring-boot-h2console` and
-`spring-boot-devtools`; the users service lets `OPERADOR` read users, roles and
-menus, and one seed account holds both `CLIENTE` and `OPERADOR`; the products
-service lets `OPERADOR` write the catalog.
+Each scenario describes the attack and its impact against a service that lacks
+the control. The controls are implemented in this repository, and the matrix in
+section 3 points to them.
 
-The front end is out of scope. Every control lives in the gateway, a backend
-service or a database.
+The model is written as prose and tables only. The front end is out of scope.
+Every control lives in the gateway, a backend service or a database.
+
 
 ## 1. Scope
+
+The subject is the orders service: it creates, edits, approves and reads orders,
+reserves stock through the products service, resolves callers through the users
+service and stores its data in `order_db`. Users and products are modelled
+where they affect the order flow: authentication, the internal endpoints that
+orders calls, role exclusivity, catalog write roles and the stock websocket.
+Threats located in those services say so in the asset column of the matrix.
 
 ### 1.1 Components
 
@@ -57,60 +62,121 @@ is out of scope.
 
 A user can never hold `CLIENTE` and `OPERADOR` at the same time (contracts 1).
 
-### 1.4 Trust boundaries and data flow
+### 1.4 Entry points
 
-The diagram groups components into four zones (Z1 to Z4). A trust boundary
-(TB) is a crossing between zones, or between two services: each service is its
-own trust domain even though all of them share the services zone.
+The orders service listens on port 8080 of the compose network. The port is not
+published to the host, so callers reach it either through the gateway or from
+another container. The service does not trust the gateway: it authenticates
+every request itself (see 1.5).
 
-| Boundary | Crossing | Authentication at the crossing |
-|----------|----------|--------------------------------|
-| TB-1 Client to gateway (Z1 to Z2) | Browser or script to `:8088` | Bearer JWT checked by gateway forward auth |
-| TB-2 Gateway to services (Z2 to Z3) | Traefik to `users`, `products`, `orders` | Each service resolves the caller again through `/api/v1/auth/me` |
-| TB-3 Service to service (inside Z3) | `orders` to `users` and `products`, `products` to `users` | `X-Service-Token` on `/internal/v1/*`; bearer passthrough on `/api/v1/auth/me` |
-| TB-4 Service to database (Z3 to Z4) | Each service to its own database | Per-service database account |
+#### 1.4.1 Orders service
 
-```mermaid
-flowchart LR
-  subgraph Z1["Z1 Host and internet (untrusted)"]
-    anon["Anonymous"]
-    cli["CLIENTE"]
-    op["OPERADOR (recaudador)"]
-    adm["ADMIN"]
-  end
-  subgraph Z2["Z2 Edge"]
-    gw["Traefik gateway :8088"]
-  end
-  subgraph Z3["Z3 Services on the compose network"]
-    users["users service (NestJS)"]
-    products["products service (FastAPI)"]
-    orders["orders service (Spring Boot)"]
-  end
-  subgraph Z4["Z4 Databases"]
-    udb[("users_db (PostgreSQL)")]
-    pdb[("product_db (PostgreSQL)")]
-    odb[("order_db (MySQL)")]
-  end
+Defined in `order/src/main/java/ec/edu/espe/order/controller/OrderController.java`
+and `order/src/main/java/ec/edu/espe/order/security/SecurityConfig.java`
+(`securityFilterChain`).
 
-  anon -->|"HTTP"| gw
-  cli -->|"HTTP + Bearer JWT, websocket"| gw
-  op -->|"HTTP + Bearer JWT"| gw
-  adm -->|"HTTP + Bearer JWT"| gw
+| Method and path | Allowed roles | Authentication |
+|-----------------|---------------|----------------|
+| `POST /api/v1/orders` | `CLIENTE` | Bearer token, resolved through users |
+| `GET /api/v1/orders` | `CLIENTE` (own orders), `OPERADOR`, `ADMIN` (all) | Bearer token, resolved through users |
+| `GET /api/v1/orders/{id}` | `CLIENTE` (own order, 404 otherwise), `OPERADOR`, `ADMIN` | Bearer token, resolved through users |
+| `PATCH /api/v1/orders/{id}/status` | `OPERADOR`, never on its own orders | Bearer token, resolved through users |
+| `PUT /api/v1/orders/{id}` | `CLIENTE`, own order in `PENDING` | Bearer token, resolved through users |
+| `POST /api/v1/orders/{id}/items` | `CLIENTE`, own order in `PENDING` | Bearer token, resolved through users |
+| `PATCH /api/v1/orders/{id}/items/{itemId}` | `CLIENTE`, own order in `PENDING` | Bearer token, resolved through users |
+| `DELETE /api/v1/orders/{id}/items/{itemId}` | `CLIENTE`, own order in `PENDING` | Bearer token, resolved through users |
+| `DELETE /api/v1/orders/{id}` | `CLIENTE`, own order in `PENDING` | Bearer token, resolved through users |
+| `GET /actuator/health` and `/actuator/health/**` | Anyone | None; no details are shown |
 
-  gw -->|"forward auth: GET /api/v1/auth/me"| users
-  gw -->|"/api/v1/auth, users, roles, ..."| users
-  gw -->|"/api/v1/products, categories; /ws/stock"| products
-  gw -->|"/api/v1/orders"| orders
+Any other path falls under `anyRequest().authenticated()`. Only the `health`
+actuator endpoint is exposed (`management.endpoints.web.exposure.include` in
+`order/src/main/resources/application.yaml`).
 
-  orders -->|"GET /api/v1/auth/me (Bearer)"| users
-  orders -->|"/internal/v1/products, /internal/v1/stock/reservations (X-Service-Token)"| products
-  products -->|"GET /api/v1/auth/me (REST and websocket auth)"| users
-  products -.->|"stock.updated events"| gw
+#### 1.4.2 Gateway routes
 
-  users --> udb
-  products --> pdb
-  orders -->|"JDBC: stored procedures, FKs, triggers"| odb
-```
+Defined in `api-gateway/routes.yml`; the entrypoint (`api-gateway/traefik.yml`,
+`entryPoints.web`) applies the `security-headers` middleware to every response.
+Every `/api` router also applies `api-csp`, `rate-limit` and `body-limit`. The
+`auth` middleware is forward auth: it calls `GET /api/v1/auth/me` on users with
+only the `Authorization` header and injects no identity headers.
+
+| Router | Rule | Forward auth | Backend |
+|--------|------|--------------|---------|
+| `users-public` | health, login, Google sign-in, email-code verify and `users/register` paths | No | users |
+| `users` | `/api/v1/(auth\|users\|roles\|modulos\|menus\|user-roles)` | Yes | users |
+| `products` | `/api/v1/(products\|categories\|product-categories)` | Yes | products |
+| `products-health` | `/api/v1/health/products` | No | products (`/health`) |
+| `orders` | `/api/v1/orders` and below | Yes | orders |
+| `orders-health` | `/api/v1/health/orders` | No | orders (`/actuator/health`) |
+| `stock-ws` | `/ws/stock` | No (authenticated in-band, see 1.4.3) | products |
+| `frontend` | every other path except `/api` and `/internal` | No | frontend |
+
+No router matches `/internal/*`, so Traefik answers those requests with 404
+(contracts 2).
+
+#### 1.4.3 Stock websocket
+
+The orders flow relies on `/ws/stock` only indirectly. The orders service never
+opens a websocket; every order creation, edit, cancellation or deletion makes
+orders call `PUT /internal/v1/stock/reservations/{orderId}` on products, and
+products broadcasts `stock.updated` to the connected clients after its
+transaction commits.
+
+| Item | Detail |
+|------|--------|
+| Path | `/ws/stock`, router `stock-ws`; only the entrypoint headers middleware applies (no forward auth, rate limit or body limit) |
+| Handshake | `Origin`, when present, must be in `WS_ALLOWED_ORIGINS` or the handshake is refused |
+| Authentication | First frame `{"type":"auth","token":...}` within 5 seconds, validated by products through users `/api/v1/auth/me`; failure or silence closes with code 1008 |
+| Events | `stock.updated` with product id, SKU, stock and timestamp, sent only to authenticated sockets |
+| Implemented in | `product-service/app/api/ws.py` (`stock_socket`, `_authenticate`) |
+
+### 1.5 Dependencies
+
+What the orders service trusts from each dependency, how it validates the answer
+and what happens when the dependency is down or answers something invalid. Every
+outbound client has explicit timeouts (`order/src/main/java/ec/edu/espe/order/client/HttpClients.java`;
+values in `orders.clients` of `application.yaml`).
+
+| Dependency | Used for | What orders trusts | Validation of the answer | Unavailable or invalid |
+|------------|----------|--------------------|--------------------------|------------------------|
+| users `GET /api/v1/auth/me` (`UsersClient#fetchCurrentUser`), caller's bearer token forwarded | Identity of every request: user id, username, roles | The identity and roles in a 2xx answer | 401 means invalid credentials; a 2xx must carry `userId` and `username`; unknown JSON properties are ignored; missing roles become an empty set | The request is answered 401 for a 401 from users. Any other status, I/O error or timeout (connect 2 s, read 3 s) is answered 503. There is no fallback and no cache, so authentication never fails open |
+| users `GET /internal/v1/users/{userId}` (`UsersDirectoryClient#find`), `X-Service-Token` | Confirm that the owner is an active `CLIENTE` before an order is created | `active` and `roles` of the 200 answer | 404 means the user is absent; a 200 must carry `userId`; unknown JSON properties are ignored | An absent, inactive or non-client user is refused with 403 and nothing is reserved. Any other status, I/O error or timeout is answered 503 |
+| products `GET /internal/v1/products` (`ProductsClient#lookup`), `X-Service-Token` | SKU, name, unit price and active flag of each requested product | Those four fields | Every item must carry product id, SKU, name and a unit price with at most two decimals; ids that are absent or inactive are refused with 422 before anything is stored | A non-2xx status, I/O error, timeout (connect 2 s, read 5 s) or an invalid item is answered 503 and no order is stored |
+| products `PUT /internal/v1/stock/reservations/{orderId}` (`ProductsClient#reserve`, `#release`), `X-Service-Token` | Reserve, resize or release the stock held by an order | The outcome: 2xx applied, 409 insufficient stock, 422 unavailable product | The calls are idempotent on the order id; 409 and 422 carry the offending product ids | Any other status, I/O error or timeout is answered 503 and the reservation may or may not have been applied, so orders releases it (creation, `releaseQuietly`) or restores the previous quantities (edits, cancel, delete, `restoreQuietly`) |
+| `order_db` (MySQL) as `order_app`; Flyway as `order_migrator` at start-up | Orders, items, reference tables, status history | Its own foreign keys, triggers and CHECK constraints | Rule violations (SQLSTATE 45000, foreign key, CHECK) are translated to 409 or 422 with a generic message by `DatabaseRules#translate`; the stock reservation is compensated | An outage is answered with a generic 500. Hibernate runs with `ddl-auto: validate`, so the service refuses to start when the schema drifts from the mapping |
+| API gateway (Traefik) | Edge authentication, rate limit, body limit, headers | Nothing: no identity header is read | The service validates the bearer token itself | If users is down, forward auth cannot succeed and the request does not reach orders |
+
+### 1.6 Data flows
+
+| ID | From | To | Protocol and credential | Boundary crossed |
+|----|------|----|-------------------------|------------------|
+| F-1 | Browser or script | Gateway `:8088` | HTTP, bearer JWT in `Authorization` (none on public routes) | TB-1 |
+| F-2 | Browser | Gateway `/ws/stock` | Websocket upgrade over HTTP, `Origin` header, token in the first frame | TB-1 |
+| F-3 | Gateway | users `/api/v1/auth/me` | HTTP forward auth, `Authorization` header only | TB-2 |
+| F-4 | Gateway | users, products, orders, frontend | HTTP, the original request including `Authorization` | TB-2 |
+| F-5 | Gateway | products `/ws/stock` | Proxied websocket | TB-2 |
+| F-6 | orders | users `/api/v1/auth/me` | HTTP, the caller's bearer token forwarded | TB-3 |
+| F-7 | orders | users `/internal/v1/users/{userId}` | HTTP, `X-Service-Token` (`USERS_SERVICE_TOKEN`) | TB-3 |
+| F-8 | orders | products `/internal/v1/products` and `/internal/v1/stock/reservations/{orderId}` | HTTP, `X-Service-Token` (`PRODUCTS_SERVICE_TOKEN`) | TB-3 |
+| F-9 | products | users `/api/v1/auth/me` | HTTP, the caller's bearer token forwarded (REST and websocket authentication) | TB-3 |
+| F-10 | products | Connected websocket clients | `stock.updated` frames on the F-2 and F-5 connection, after the stock transaction commits | TB-2, TB-1 |
+| F-11 | orders | `order_db` | MySQL over TCP as `order_app` (DML and `EXECUTE`); Flyway uses `order_migrator` | TB-4 |
+| F-12 | users | `users_db` | PostgreSQL over TCP, account `users_app` | TB-4 |
+| F-13 | products | `product_db` | PostgreSQL over TCP, account `product_app` | TB-4 |
+
+### 1.7 Trust boundaries
+
+The components fall into four zones: Z1 the host and internet (untrusted
+clients), Z2 the edge (gateway), Z3 the services on the compose network and
+Z4 the databases. A trust boundary (TB) is a crossing between zones, or between
+two services: each service is its own trust domain even though they share Z3.
+
+| Boundary | Crossing | Authentication at the crossing | What the receiver must not assume |
+|----------|----------|--------------------------------|-----------------------------------|
+| TB-1 Client to gateway (Z1 to Z2) | Browser or script to `:8088` | Bearer JWT checked by gateway forward auth; the websocket authenticates in-band | That the client is who it says, that its `Origin` is trusted, or that a body is small and well formed |
+| TB-2 Gateway to services (Z2 to Z3) | Traefik to users, products, orders | Each service resolves the caller again through `/api/v1/auth/me` | That the gateway already authenticated the request: services are also reachable from other containers |
+| TB-3 Service to service (inside Z3) | orders to users and products, products to users | `X-Service-Token` on `/internal/v1/*`; bearer passthrough on `/api/v1/auth/me` | That a peer answer is well formed (see 1.5), or that a caller on the network is another service |
+| TB-4 Service to database (Z3 to Z4) | Each service to its own database | Per-service database account; orders also separates `order_migrator` (DDL) from `order_app` (DML) | That the runtime account may change the schema, triggers or foreign keys |
 
 `/internal/v1/*` paths are never routed by the gateway (contracts 2).
 
