@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.orm import Session
 
 from app.models.product import Product
@@ -14,11 +14,11 @@ class StockError(Exception):
 
 
 class ProductUnavailable(StockError):
-    """A requested product does not exist or is not active."""
+    """A product needs more stock but does not exist or is not active."""
 
 
 class InsufficientStock(StockError):
-    """At least one product cannot cover the requested quantity."""
+    """At least one product cannot cover the requested increase."""
 
 
 def _is_active(product: Product) -> bool:
@@ -30,38 +30,64 @@ def set_reservation(
     order_id: UUID,
     quantities: dict[UUID, int],
 ) -> list[tuple[Product, int, int]]:
-    """Reserve stock for an order in a single transaction.
+    """Set the reservation of an order to exactly `quantities`.
 
-    Returns (product, reserved quantity, remaining stock) in request order.
-    Raises ProductUnavailable or InsufficientStock after rolling back, so
-    either every product is updated or none is.
+    Only the per-product delta against the stored reservation is applied, all
+    in a single transaction. Returns (product, reserved quantity, remaining
+    stock) in request order. Raises ProductUnavailable or InsufficientStock
+    after rolling back, so either every delta is applied or none is.
     """
     with db.begin():
+        # Serialize concurrent requests for the same order: without a stored
+        # row there is nothing to lock yet, and two first-time requests would
+        # otherwise both try to insert the same reservation.
+        db.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(str(order_id), 0)))
+        )
+
+        existing: dict[UUID, int] = dict(
+            db.execute(
+                select(StockReservation.product_id, StockReservation.quantity).where(
+                    StockReservation.order_id == order_id
+                )
+            ).all()
+        )
+
+        deltas = {
+            product_id: quantities.get(product_id, 0) - existing.get(product_id, 0)
+            for product_id in quantities.keys() | existing.keys()
+        }
+        deltas = {product_id: delta for product_id, delta in deltas.items() if delta}
+
         # Lock the rows in a stable order so two concurrent reservations that
         # share products can never deadlock each other.
         products = {
             product.id: product
             for product in db.scalars(
                 select(Product)
-                .where(Product.id.in_(list(quantities)))
+                .where(Product.id.in_(list(quantities.keys() | existing.keys())))
                 .order_by(Product.id)
                 .with_for_update()
             )
         }
 
+        # Releases are always accepted; only increases need an active product.
         unavailable = [
             product_id
-            for product_id in quantities
-            if product_id not in products or not _is_active(products[product_id])
+            for product_id, delta in deltas.items()
+            if delta > 0
+            and (product_id not in products or not _is_active(products[product_id]))
         ]
         if unavailable:
             raise ProductUnavailable(unavailable)
 
-        remaining: dict[UUID, int] = {}
+        remaining: dict[UUID, int] = {
+            product_id: product.stock for product_id, product in products.items()
+        }
         insufficient: list[UUID] = []
 
-        for product_id in sorted(quantities, key=str):
-            delta = quantities[product_id]
+        for product_id in sorted(deltas, key=str):
+            delta = deltas[product_id]
             new_stock = db.execute(
                 update(Product)
                 .where(Product.id == product_id, Product.stock >= delta)
@@ -78,20 +104,42 @@ def set_reservation(
         if insufficient:
             raise InsufficientStock(insufficient)
 
-        if quantities:
-            db.execute(
-                insert(StockReservation),
-                [
-                    {
-                        "order_id": order_id,
-                        "product_id": product_id,
-                        "quantity": quantity,
-                    }
-                    for product_id, quantity in quantities.items()
-                ],
-            )
+        _persist_reservation(db, order_id, quantities, existing)
 
     return [
         (products[product_id], quantity, remaining[product_id])
         for product_id, quantity in quantities.items()
     ]
+
+
+def _persist_reservation(
+    db: Session,
+    order_id: UUID,
+    quantities: dict[UUID, int],
+    existing: dict[UUID, int],
+) -> None:
+    removed = [product_id for product_id in existing if product_id not in quantities]
+    if removed:
+        db.execute(
+            delete(StockReservation).where(
+                StockReservation.order_id == order_id,
+                StockReservation.product_id.in_(removed),
+            )
+        )
+
+    for product_id, quantity in quantities.items():
+        if product_id not in existing:
+            db.execute(
+                insert(StockReservation).values(
+                    order_id=order_id, product_id=product_id, quantity=quantity
+                )
+            )
+        elif existing[product_id] != quantity:
+            db.execute(
+                update(StockReservation)
+                .where(
+                    StockReservation.order_id == order_id,
+                    StockReservation.product_id == product_id,
+                )
+                .values(quantity=quantity)
+            )
