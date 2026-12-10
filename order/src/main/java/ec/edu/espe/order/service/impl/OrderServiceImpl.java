@@ -135,8 +135,22 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public OrderResponse changeStatus(UUID id, UpdateOrderStatusRequest request) {
-        return null;
+    public OrderResponse changeStatus(AuthenticatedUser caller, UUID id, UpdateOrderStatusRequest request) {
+        try {
+            return tx.execute(status -> {
+                Order order = requireOrder(id);
+                requireValidTransition(order.getStatus(), request.getStatus());
+                order.setStatus(request.getStatus());
+                order.setUpdatedBy(caller.userId());
+                order.touch();
+                // Flushing inside the transaction surfaces trigger failures here and refreshes the version.
+                return toResponse(repository.saveAndFlush(order));
+            });
+        } catch (BussinessException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw translateDatabaseFailure(ex, HttpStatus.CONFLICT);
+        }
     }
 
     @Override
@@ -188,6 +202,26 @@ public class OrderServiceImpl implements OrderService {
         } catch (RuntimeException ex) {
             log.error("Could not release the stock reservation of order {}", orderId, ex);
         }
+    }
+
+    private static final Map<OrderStatus, Set<OrderStatus>> TRANSITIONS = Map.of(
+            OrderStatus.PENDING, Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
+            OrderStatus.CONFIRMED, Set.of(OrderStatus.COMPLETED, OrderStatus.CANCELLED),
+            OrderStatus.COMPLETED, Set.of(),
+            OrderStatus.CANCELLED, Set.of());
+
+    private static void requireValidTransition(OrderStatus from, OrderStatus to) {
+        if (!TRANSITIONS.getOrDefault(from, Set.of()).contains(to)) {
+            throw new BussinessException(HttpStatus.CONFLICT, "Transición de estado no permitida");
+        }
+    }
+
+    /**
+     * A known database rule violation becomes a client error; any other failure is returned unchanged so the
+     * exception handler decides (an optimistic lock failure is a 409, the rest a generic 500).
+     */
+    private static RuntimeException translateDatabaseFailure(RuntimeException failure, HttpStatus signalStatus) {
+        return DatabaseRules.translate(failure, signalStatus).<RuntimeException>map(ex -> ex).orElse(failure);
     }
 
     private static boolean canSeeEveryOrder(AuthenticatedUser caller) {

@@ -32,6 +32,8 @@ public class OrderItem {
             nullable = false,
             foreignKey = @ForeignKey(name = "fk_items_order")
     )
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Order order;
 
     @JdbcTypeCode(SqlTypes.CHAR)

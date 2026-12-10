@@ -28,6 +28,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/orders").hasRole("CLIENTE")
+						.requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status").hasRole("OPERADOR")
 						.requestMatchers(HttpMethod.GET, "/api/v1/orders", "/api/v1/orders/*")
 						.hasAnyRole("CLIENTE", "OPERADOR", "ADMIN")
 						.anyRequest().authenticated())

@@ -2,6 +2,7 @@ package ec.edu.espe.order.controller;
 
 import ec.edu.espe.order.dto.CreateOrderRequest;
 import ec.edu.espe.order.dto.OrderResponse;
+import ec.edu.espe.order.dto.UpdateOrderStatusRequest;
 import ec.edu.espe.order.security.AuthenticatedUser;
 import ec.edu.espe.order.service.OrderService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -34,6 +35,12 @@ public class OrderController {
                                        @PageableDefault(size = 20, sort = "createdAt",
             direction = Sort.Direction.DESC) Pageable pageable) {
         return service.findAll(caller, pageable);
+    }
+
+    @PatchMapping("/{id}/status")
+    public OrderResponse changeStatus(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id,
+                                      @Valid @RequestBody UpdateOrderStatusRequest request) {
+        return service.changeStatus(caller, id, request);
     }
 
     @GetMapping("/{id}")

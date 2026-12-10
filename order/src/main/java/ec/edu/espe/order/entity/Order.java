@@ -57,10 +57,17 @@ public class Order {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /** The user that performed the last change; the database trigger copies it into the status history. */
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "updated_by", columnDefinition = "char(36)")
+    private UUID updatedBy;
+
     @OneToMany(mappedBy = "order",
             cascade = CascadeType.ALL,
             orphanRemoval = true)
     @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<OrderItem> items;
 
     @PrePersist

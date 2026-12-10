@@ -13,7 +13,7 @@ public interface OrderService {
     Page<OrderResponse> findAll(AuthenticatedUser caller, Pageable pageable);
     OrderResponse findById(AuthenticatedUser caller, UUID id);
     OrderResponse replace(UUID id, ReplaceOrderRequest request);
-    OrderResponse changeStatus(UUID id, UpdateOrderStatusRequest request);
+    OrderResponse changeStatus(AuthenticatedUser caller, UUID id, UpdateOrderStatusRequest request);
     OrderResponse addItem(UUID orderId, CreateOrderItemRequest request);
     OrderResponse changeItemQuantity(UUID orderId, UUID itemId, UpdateItemQuantityRequest request);
     OrderResponse removeItem(UUID orderId, UUID itemId);
