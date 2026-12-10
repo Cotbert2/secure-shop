@@ -36,6 +36,13 @@ class Settings(BaseSettings):
 
     USER_SERVICE_TIMEOUT_SECONDS: float = 3.0
 
+    # ==========================================
+    # Service-to-service authentication
+    # ==========================================
+
+    # When unset or empty every internal request is rejected with 401.
+    PRODUCTS_SERVICE_TOKEN: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=".env",
         case_sensitive=True,

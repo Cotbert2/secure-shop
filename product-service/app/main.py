@@ -6,6 +6,10 @@ import httpx
 
 from fastapi import FastAPI
 
+from app.api.internal.router import (
+    internal_router,
+)
+
 from app.api.v1.api import (
     api_router,
 )
@@ -101,4 +105,8 @@ def health():
 app.include_router(
     api_router,
     prefix=settings.API_V1_STR,
+)
+
+app.include_router(
+    internal_router,
 )
