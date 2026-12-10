@@ -12,6 +12,7 @@ import { CreateRoleDto } from './dto/create-role.dto.js';
 
 import { UpdateRoleDto } from './dto/update-role.dto.js';
 
+import { RESERVED_ROLE_MESSAGE, isReservedRoleName, isReservedRoleViolation } from './reserved-roles.js';
 import { Role } from './entities/role.entity.js';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto/pagination-query.dto.js';
 
@@ -94,10 +95,17 @@ export class RolesService {
     if (!Object.values(changes).some(value => value !== undefined)) return this.findOne(id);
 
     try {
+      if (dto.rol !== undefined) {
+        const current = await this.rolesRepository.findOneBy({ id });
+        if (current && current.rol !== dto.rol && (isReservedRoleName(current.rol) || isReservedRoleName(dto.rol))) {
+          throw new ConflictException(RESERVED_ROLE_MESSAGE);
+        }
+      }
       const result = await this.rolesRepository.update({ id, fechaEliminacion: IsNull() }, changes);
       if (!result.affected) throw new NotFoundException('Rol no encontrado');
       return this.findOne(id);
     } catch (error) {
+      if (isReservedRoleViolation(error)) throw new ConflictException(RESERVED_ROLE_MESSAGE);
       if (
         error instanceof QueryFailedError &&
         (
