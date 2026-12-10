@@ -72,7 +72,7 @@ public class ProductsClient {
 				throw new UpstreamUnavailableException("Products service returned an unexpected product");
 			}
 			if (item.productId() == null || item.sku() == null || item.name() == null || item.unitPrice() == null
-					|| item.unitPrice().stripTrailingZeros().scale() > 2) {
+					|| item.unitPrice().signum() < 0 || item.unitPrice().stripTrailingZeros().scale() > 2) {
 				throw new UpstreamUnavailableException("Products service returned an invalid product");
 			}
 		}

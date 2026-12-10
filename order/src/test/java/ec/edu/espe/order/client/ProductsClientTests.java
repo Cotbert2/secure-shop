@@ -117,4 +117,15 @@ class ProductsClientTests {
 		assertThatThrownBy(() -> client.lookup(List.of(first))).isInstanceOf(UpstreamUnavailableException.class);
 	}
 
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.ValueSource(strings = { "-0.01", "-10.00" })
+	void negativePricesAreRejectedAsAnInvalidAnswer(String unitPrice) {
+		server.expect(requestTo(org.hamcrest.Matchers.startsWith("http://products.test/internal/v1/products")))
+				.andRespond(withSuccess("""
+						{"items":[{"productId":"%s","sku":"S","name":"N","unitPrice":"%s","stock":1,"active":true}]}
+						""".formatted(first, unitPrice), MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> client.lookup(List.of(first))).isInstanceOf(UpstreamUnavailableException.class);
+	}
+
 }
