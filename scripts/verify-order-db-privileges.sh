@@ -13,6 +13,7 @@ COMPOSE=(docker compose)
 TEST_USER_ID="00000000-0000-4000-8000-0000000000aa"
 UNKNOWN_USER_ID="00000000-0000-4000-8000-0000000000bb"
 TEST_ORDER_ID="00000000-0000-4000-8000-0000000000cc"
+OPERATOR_ID="00000000-0000-4000-8000-0000000000dd"
 
 failures=0
 pass() { echo "OK:   $*"; }
@@ -80,19 +81,23 @@ expect_denied "owner change (trg_orders_bu_validate)" \
   "UPDATE orders SET user_id = '$UNKNOWN_USER_ID' WHERE id = '$TEST_ORDER_ID'" 'cannot be changed'
 expect_denied "invalid status transition (trg_orders_bu_validate)" \
   "UPDATE orders SET order_status = 'COMPLETED' WHERE id = '$TEST_ORDER_ID'" 'Invalid status transition'
-if sql_app "UPDATE orders SET order_status = 'CANCELLED' WHERE id = '$TEST_ORDER_ID'" >/dev/null \
-   && [ "$(sql_app "SELECT COUNT(*) FROM order_status_history WHERE order_id = '$TEST_ORDER_ID'")" = "1" ]; then
-  pass "valid status change wrote one order_status_history row (trg_orders_au_log_status)"
+expect_denied "status change by the order owner (T-18, trg_orders_bu_validate)" \
+  "UPDATE orders SET order_status = 'CONFIRMED', updated_by = '$TEST_USER_ID' WHERE id = '$TEST_ORDER_ID'" 'ERROR 1644'
+expect_denied "status change without an acting user (trg_orders_bu_validate)" \
+  "UPDATE orders SET order_status = 'CONFIRMED' WHERE id = '$TEST_ORDER_ID'" 'ERROR 1644'
+if sql_app "UPDATE orders SET order_status = 'CANCELLED', updated_by = '$OPERATOR_ID' WHERE id = '$TEST_ORDER_ID'" >/dev/null \
+   && [ "$(sql_app "SELECT COUNT(*) FROM order_status_history WHERE order_id = '$TEST_ORDER_ID' AND changed_by = '$OPERATOR_ID'")" = "1" ]; then
+  pass "status change by another user wrote one order_status_history row (trg_orders_au_log_status)"
 else
   bad "status change did not write the history row"
 fi
 
-# 5. Flyway history shows V1..V8 applied successfully.
-applied=$(sql_app "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1 AND version IN ('1','2','3','4','5','6','7','8')")
-if [ "$applied" = "8" ]; then
-  pass "flyway_schema_history shows V1..V8 applied"
+# 5. Flyway history shows V1..V9 applied successfully.
+applied=$(sql_app "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1 AND version IN ('1','2','3','4','5','6','7','8','9')")
+if [ "$applied" = "9" ]; then
+  pass "flyway_schema_history shows V1..V9 applied"
 else
-  bad "flyway_schema_history shows $applied of 8 migrations applied"
+  bad "flyway_schema_history shows $applied of 9 migrations applied"
 fi
 
 echo
