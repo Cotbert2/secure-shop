@@ -129,7 +129,7 @@ echo "OK: $operator_rows status history rows were written by amendoza"
 
 # Re-running the orders seed must be a no-op.
 if "${COMPOSE[@]}" config --services | grep -qx orders-seed; then
-  "${COMPOSE[@]}" run --rm --no-deps orders-seed >/dev/null || fail "second run of orders-seed failed"
+  "${COMPOSE[@]}" run --rm --no-deps orders-seed node /seed/seed-orders.mjs >/dev/null || fail "second run of orders-seed failed"
   after="$(sql_orders "SELECT COUNT(*) FROM orders WHERE deleted_at IS NULL AND user_id IN ('$cvega_id','$mgomez_id')")"
   [ "$after" = "$order_count" ] || fail "orders-seed is not idempotent: $order_count orders before, $after after a second run"
   echo "OK: running orders-seed a second time left the order count at $after"

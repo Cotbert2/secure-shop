@@ -190,6 +190,44 @@ services:
       timeout: 4s
       retries: 5
 
+  orders-seed:
+    # One-shot: creates sample orders for the demo clients through the public API
+    # (stock reservations, stock movements and status history included).
+    # Idempotent: it exits 0 without changes when the demo clients already own orders.
+    # Nothing depends on it. `docker compose up --wait` treats a container that exits
+    # while it waits as a failure (even with code 0; users-seed only escapes because
+    # the gateway depends on it). So after seeding, this container stays idle and its
+    # healthcheck turns healthy: `up --wait` then returns only once the sample orders
+    # exist, and exits non-zero if the seed fails. Set ORDERS_ENABLE_SEED=false to skip it.
+    image: node:24-bookworm-slim
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - node /seed/seed-orders.mjs || exit 1; touch /tmp/seed-done; trap 'exit 0' TERM INT; sleep 2147483647 & wait
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/seed-done"]
+      interval: 2s
+      timeout: 2s
+      retries: 150
+    volumes:
+      - ./order/seed:/seed:ro
+    environment:
+      ORDERS_ENABLE_SEED: ${ORDERS_ENABLE_SEED:-true}
+      SEED_GATEWAY_URL: http://gateway:8088
+      # Login throttling in users is keyed by the TCP peer address (no TRUST_PROXY).
+      # Through the gateway that address is the gateway container for every client, so
+      # logins made there share ONE bucket (5 per minute). The seed logs in straight
+      # against users on the internal network: its bucket is the seed container's own.
+      SEED_AUTH_URL: http://users:3001
+    depends_on:
+      users-seed:
+        condition: service_completed_successfully
+      orders:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+
 volumes:
   users-data:
   product-data:
