@@ -1,6 +1,9 @@
 spring:
   application:
     name: order
+  jpa:
+    hibernate:
+      ddl-auto: validate
 
 management:
   endpoints:
