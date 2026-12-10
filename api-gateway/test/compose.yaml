@@ -1,0 +1,40 @@
+# Gateway test stack: the real gateway image against stub backends.
+# Stubs use the exact hostnames and ports that routes.yml expects.
+# Nothing is published on the host; assertions run from the `probe` container.
+name: secureshop-gateway-test
+
+x-stub: &stub
+  image: traefik/whoami:v1.10.3
+  restart: "no"
+
+services:
+  gateway:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    depends_on: [users, products, orders, frontend]
+
+  users:
+    <<: *stub
+    command: ["--name", "users", "--port", "3001"]
+
+  products:
+    <<: *stub
+    command: ["--name", "products", "--port", "8000"]
+
+  orders:
+    <<: *stub
+    command: ["--name", "orders", "--port", "8080"]
+
+  frontend:
+    <<: *stub
+    command: ["--name", "frontend", "--port", "3000"]
+
+  # Add further stubs here (for example a forward-auth stub) following the
+  # same pattern: a whoami or custom image with a service name matching the
+  # hostname the gateway config expects.
+
+  probe:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["sleep", "infinity"]
+    depends_on: [gateway]
