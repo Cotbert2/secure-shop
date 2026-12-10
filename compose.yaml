@@ -1,5 +1,16 @@
 name: secureshop
 
+x-users-environment: &users-environment
+  NODE_ENV: ${USERS_NODE_ENV:-development}
+  DB_HOST: users-db
+  DB_PORT: 5432
+  DB_DATABASE: users_db
+  DB_USERNAME: users_app
+  DB_PASSWORD: ${USERS_DB_PASSWORD:?Configura USERS_DB_PASSWORD en .env}
+  JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET en .env}
+  USERS_SERVICE_TOKEN: ${USERS_SERVICE_TOKEN:?Configura USERS_SERVICE_TOKEN en .env}
+  DEMO_ACCESS_CODE: ${DEMO_ACCESS_CODE:-}
+
 services:
   users-db:
     image: postgres:18-alpine
@@ -78,6 +89,17 @@ services:
       start_period: 20s
       retries: 5
 
+  users-seed:
+    # One-shot: creates the CLIENTE role and the demo accounts. Idempotent, safe on every start.
+    build: ./ms-users-nestjs
+    restart: "no"
+    command: ["sh", "-c", "node dist/database/bootstrap-client-role.js && node dist/database/seed.js"]
+    environment:
+      <<: *users-environment
+    depends_on:
+      users:
+        condition: service_healthy
+
   products:
     build: ./product-service
     environment:
@@ -87,7 +109,7 @@ services:
       DB_USER: product_app
       DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Configura PRODUCT_DB_PASSWORD en .env}
       USER_SERVICE_URL: http://users:3001
-      ENABLE_SEED: ${PRODUCT_ENABLE_SEED:-false}
+      ENABLE_SEED: ${PRODUCT_ENABLE_SEED:-true}
       PRODUCTS_SERVICE_TOKEN: ${PRODUCTS_SERVICE_TOKEN:?Configura PRODUCTS_SERVICE_TOKEN en .env}
       WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:${GATEWAY_PORT:-8088},http://127.0.0.1:${GATEWAY_PORT:-8088}}
     depends_on:
@@ -146,6 +168,8 @@ services:
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8088}:8088"
     depends_on:
+      users-seed:
+        condition: service_completed_successfully
       frontend:
         condition: service_healthy
       users:

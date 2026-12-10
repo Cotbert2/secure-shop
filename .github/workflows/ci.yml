@@ -70,8 +70,8 @@ jobs:
       - name: Build and start the applications and gateway
         run: docker compose --env-file .env.example up --build --detach --wait --wait-timeout 180
 
-      - name: Initialize the registration role
-        run: docker compose --env-file .env.example exec -T users node dist/database/bootstrap-client-role.js
+      - name: Verify seeded accounts and products
+        run: scripts/verify-seed.sh http://localhost:8088
 
       - name: Check HTTP endpoints through the gateway
         run: |
