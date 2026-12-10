@@ -19,3 +19,5 @@ assert_routed "/ -> frontend" frontend / GET /
 assert_routed "/dashboard -> frontend" frontend /dashboard GET /dashboard
 
 assert_status "/ping answers 200" 200 GET /ping
+
+assert_routed "/api/v1/health/orders -> orders as /actuator/health" orders /actuator/health GET /api/v1/health/orders
