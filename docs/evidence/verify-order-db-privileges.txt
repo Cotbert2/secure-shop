@@ -1,0 +1,18 @@
+OK:   DROP TRIGGER denied for order_app
+OK:   ALTER TABLE denied for order_app
+OK:   DROP PROCEDURE denied for order_app
+OK:   CREATE TABLE denied for order_app
+OK:   DROP FOREIGN KEY denied for order_app
+OK:   CREATE TRIGGER denied for order_app
+OK:   CALL sp_register_user_ref succeeded for order_app
+OK:   INSERT of an order for an unregistered user denied for order_app
+OK:   INSERT of an order for a registered client succeeded
+OK:   owner change (trg_orders_bu_validate) denied for order_app
+OK:   invalid status transition (trg_orders_bu_validate) denied for order_app
+OK:   status change by the order owner (T-18, trg_orders_bu_validate) denied for order_app
+OK:   status change without an acting user (trg_orders_bu_validate) denied for order_app
+OK:   status change by another user wrote one order_status_history row (trg_orders_au_log_status)
+OK:   flyway_schema_history shows V1..V9 applied
+
+All order_db privilege checks passed
+exit 0

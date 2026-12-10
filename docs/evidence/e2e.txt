@@ -1,0 +1,36 @@
+
+> nx run e2e:e2e
+
+> node --test --test-timeout=120000 acceptance.test.mjs
+
+▶ SecureShop acceptance scenario
+  ✔ 1. rejects unauthenticated orders and hides internal endpoints at the gateway (115.182875ms)
+  ✔ 2. admin creates a brand-new user and assigns the CLIENTE role (516.956542ms)
+  ✔ 3. admin cannot assign OPERADOR to a CLIENTE user (409) (20.360084ms)
+  ✔ 4. the new client logs in and authenticates on the stock websocket (221.563959ms)
+  ✔ 5. the client creates an order priced by the server (103.025666ms)
+  ✔ 6. the stock decreased by exactly 2 and a stock.updated event was broadcast (19.915042ms)
+  ✔ 7. rejects an owner in the body (400), an unknown product (422) and excess quantity (409) (141.291042ms)
+  ✔ 8. admin cannot create orders (403); operator is not allowed to list users (403) but can read /me (143.31425ms)
+  ✔ 9. operator confirms the order and the client can no longer edit its items (409) (64.113333ms)
+  ✔ 10. operator cancels the order and the stock returns to its original value (71.916875ms)
+✔ SecureShop acceptance scenario (1421.202833ms)
+ℹ tests 10
+ℹ suites 1
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1566.899584
+
+
+
+ NX   Successfully ran target e2e for project e2e
+
+
+  Run duration:      1.7s
+  Cache:             Skipped (--skip-nx-cache)
+  Critical path:     1.6s (1 task)
+  Recoverable time:  <1ms
+exit 0

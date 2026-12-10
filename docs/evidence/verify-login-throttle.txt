@@ -1,0 +1,4 @@
+# rerun at 15:31:42Z from the repository root, more than 61 s after the previous attempt
+OK: client A got 5 x 401, then 429, and a spoofed X-Forwarded-For did not escape the block
+OK: client B got 401 while client A is blocked (separate login buckets)
+exit 0

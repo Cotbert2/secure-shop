@@ -1,0 +1,57 @@
+# nx run orders:test --skip-nx-cache  (./mvnw -B verify)
+# trimmed: application log lines removed, per-class results and summary kept
+> nx run orders:test
+> ./mvnw -B verify
+[INFO] --- enforcer:3.6.3:enforce (ban-development-tooling) @ order ---
+[INFO] --- surefire:3.5.6:test (default-test) @ order ---
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.684 s -- in ec.edu.espe.order.security.OrderCreationErrorMappingTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.745 s -- in ec.edu.espe.order.security.UsersClientTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.362 s -- in ec.edu.espe.order.security.AuthenticationSecurityTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.103 s -- in ec.edu.espe.order.security.OrderRequestBindingTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.059 s -- in ec.edu.espe.order.security.OrderCreationAuthorizationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.28 s -- in ec.edu.espe.order.OrderApplicationTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.638 s -- in ec.edu.espe.order.HealthEndpointTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.117 s -- in ec.edu.espe.order.db.ReferenceProceduresTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.080 s -- in ec.edu.espe.order.db.OrderStatusHistoryTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.089 s -- in ec.edu.espe.order.db.SchemaMigrationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.59 s -- in ec.edu.espe.order.db.SchemaDriftStartupTests
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.115 s -- in ec.edu.espe.order.db.OrderStatusTransitionTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.251 s -- in ec.edu.espe.order.db.ReferenceTablesTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.205 s -- in ec.edu.espe.order.db.OrderUserTriggersTests
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.618 s -- in ec.edu.espe.order.db.AmountInvariantsTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.181 s -- in ec.edu.espe.order.db.OrderItemProductTriggersTests
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.04 s -- in ec.edu.espe.order.api.OrderEditIntegrationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.709 s -- in ec.edu.espe.order.api.OrderPaginationIntegrationTests
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.496 s -- in ec.edu.espe.order.api.OrderDeleteIntegrationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.090 s -- in ec.edu.espe.order.api.OrderSortIntegrationTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.085 s -- in ec.edu.espe.order.api.RuntimeSurfaceIntegrationTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.36 s -- in ec.edu.espe.order.api.DependencyTimeoutIntegrationTests
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.099 s -- in ec.edu.espe.order.api.OrderCreationRejectionIntegrationTests
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.116 s -- in ec.edu.espe.order.api.OrderCreationIntegrationTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.238 s -- in ec.edu.espe.order.api.PendingOrderLimitIntegrationTests
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.178 s -- in ec.edu.espe.order.api.AuditLogIntegrationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in ec.edu.espe.order.api.OrderCreationRollbackIntegrationTests
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.408 s -- in ec.edu.espe.order.api.OrderStatusIntegrationTests
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.325 s -- in ec.edu.espe.order.api.OrderCancellationIntegrationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.052 s -- in ec.edu.espe.order.api.LogSecretsIntegrationTests
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.100 s -- in ec.edu.espe.order.api.RequestIdIntegrationTests
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.243 s -- in ec.edu.espe.order.api.OrderReadIntegrationTests
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.395 s -- in ec.edu.espe.order.service.OrderServiceImplCreateTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in ec.edu.espe.order.service.OrderServiceImplStatusTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in ec.edu.espe.order.service.OrderServiceImplLimitTests
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in ec.edu.espe.order.service.OrderServiceImplReservationTests
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.164 s -- in ec.edu.espe.order.exception.GenericErrorMessagesTests
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in ec.edu.espe.order.exception.DatabaseRulesTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.036 s -- in ec.edu.espe.order.client.ProductsClientReservationTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in ec.edu.espe.order.client.UsersDirectoryClientTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in ec.edu.espe.order.client.HttpClientsRequestIdTests
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in ec.edu.espe.order.client.ProductsClientTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in ec.edu.espe.order.logging.AuditLogTests
+[INFO] Results:
+[INFO] Tests run: 267, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- jar:3.5.1:jar (default-jar) @ order ---
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:18 min
+[INFO] Finished at: 2026-12-10T10:23:16-05:00
+ NX   Successfully ran target test for project orders
+  Run duration:      1m 21s

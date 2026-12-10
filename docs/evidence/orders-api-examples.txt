@@ -1,0 +1,561 @@
+### Login as CLIENTE (cvega)
+$ POST /api/v1/auth/login
+Content-Type: application/json
+{"identifier":"cvega","password":"<demo password, see README>"}
+HTTP 200
+{
+  "accessToken": "<redacted>",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "user": {
+    "id": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+    "username": "cvega",
+    "email": "cvega@example.com",
+    "roles": [
+      "CLIENTE"
+    ]
+  }
+}
+
+### List the catalog (to read product ids)
+$ GET /api/v1/products/
+Authorization: Bearer <redacted>
+HTTP 200
+[
+  {
+    "sku": "PROD-001",
+    "nombre": "Laptop Lenovo ThinkPad",
+    "descripcion": "Laptop empresarial con 16 GB RAM y SSD",
+    "marca": "Lenovo",
+    "precio_venta": "1200.00",
+    "stock": 10,
+    "stock_minimo": 2,
+    "estado": true,
+    "id": "27e07e8c-067c-45fc-af1b-f27a90909824",
+    "fecha_creacion": "2026-12-10T15:28:20.182722Z",
+    "fecha_actualizacion": "2026-12-10T15:30:20.451794Z",
+    "fecha_eliminacion": null
+  },
+  {
+    "sku": "PROD-002",
+    "nombre": "Mouse Inal\u00e1mbrico",
+    "descripcion": "Mouse inal\u00e1mbrico ergon\u00f3mico",
+    "marca": "Logitech",
+    "precio_venta": "25.90",
+    "stock": 47,
+    "stock_minimo": 5,
+    "estado": true,
+    "id": "1184f7c1-9d27-47b5-91f1-b0fc56e9b68c",
+    "fecha_creacion": "2026-12-10T15:28:20.182722Z",
+    "fecha_actualizacion": "2026-12-10T15:28:47.867327Z",
+    "fecha_eliminacion": null
+  },
+  {
+    "sku": "PROD-004",
+    "nombre": "Router WiFi 6",
+    "descripcion": "Router inal\u00e1mbrico WiFi 6",
+    "marca": "TP-Link",
+    "precio_venta": "95.50",
+    "stock": 19,
+    "stock_minimo": 3,
+    "estado": true,
+    "id": "fbafef64-3852-444d-b207-39851ce3bd64",
+    "fecha_creacion": "2026-12-10T15:28:20.182722Z",
+    "fecha_actualizacion": "2026-12-10T15:28:47.867327Z",
+    "fecha_eliminacion": null
+  },
+  {
+    "sku": "PROD-005",
+    "nombre": "SSD 1TB",
+    "descripcion": "Unidad de estado s\u00f3lido de 1 TB",
+    "marca": "Kingston",
+    "precio_venta": "89.99",
+    "stock": 24,
+    "stock_minimo": 4,
+    "estado": true,
+    "id": "1daca540-d037-40c1-ab45-f5ac6982bbf2",
+    "fecha_creacion": "2026-12-10T15:28:20.182722Z",
+    "fecha_actualizacion": "2026-12-10T15:28:47.818730Z",
+    "fecha_eliminacion": null
+  },
+  {
+    "sku": "PROD-003",
+    "nombre": "Teclado Mec\u00e1nico",
+    "descripcion": "Teclado mec\u00e1nico USB",
+    "marca": "Redragon",
+    "precio_venta": "65.00",
+    "stock": 29,
+    "stock_minimo": 5,
+    "estado": true,
+    "id": "40ed83ea-eee3-42a4-8456-53af6f4e7451",
+    "fecha_creacion": "2026-12-10T15:28:20.182722Z",
+    "fecha_actualizacion": "2026-12-10T15:28:48.252456Z",
+    "fecha_eliminacion": null
+  }
+]
+
+PROD-002 id: 1184f7c1-9d27-47b5-91f1-b0fc56e9b68c
+PROD-001 id: 27e07e8c-067c-45fc-af1b-f27a90909824
+
+### Create an order (CLIENTE) -> 201
+$ POST /api/v1/orders
+Authorization: Bearer <redacted>
+Content-Type: application/json
+{"observations":"Evidence example","items":[{"productId":"1184f7c1-9d27-47b5-91f1-b0fc56e9b68c","quantity":2}]}
+HTTP 201
+{
+  "createdAt": "2026-12-10T15:32:05.775604384Z",
+  "id": "3f13901e-d579-4cb3-b750-aa2327045ec3",
+  "items": [
+    {
+      "id": "6b056136-ff19-404e-9359-41887f72736c",
+      "productId": "1184f7c1-9d27-47b5-91f1-b0fc56e9b68c",
+      "productName": "Mouse Inal\u00e1mbrico",
+      "productSku": "PROD-002",
+      "quantity": 2,
+      "subtotal": 51.8,
+      "unitPrice": 25.9
+    }
+  ],
+  "observations": "Evidence example",
+  "status": "PENDING",
+  "total": 51.8,
+  "updatedAt": "2026-12-10T15:32:05.896522551Z",
+  "userId": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+  "version": 0
+}
+
+### List own orders (CLIENTE) -> 200 page
+$ GET /api/v1/orders?size=2
+Authorization: Bearer <redacted>
+HTTP 200
+{
+  "content": [
+    {
+      "createdAt": "2026-12-10T15:32:05.775604Z",
+      "id": "3f13901e-d579-4cb3-b750-aa2327045ec3",
+      "items": [
+        {
+          "id": "6b056136-ff19-404e-9359-41887f72736c",
+          "productId": "1184f7c1-9d27-47b5-91f1-b0fc56e9b68c",
+          "productName": "Mouse Inal\u00e1mbrico",
+          "productSku": "PROD-002",
+          "quantity": 2,
+          "subtotal": 51.8,
+          "unitPrice": 25.9
+        }
+      ],
+      "observations": "Evidence example",
+      "status": "PENDING",
+      "total": 51.8,
+      "updatedAt": "2026-12-10T15:32:05.896523Z",
+      "userId": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+      "version": 0
+    },
+    {
+      "createdAt": "2026-12-10T15:28:47.808690Z",
+      "id": "5ed35d79-2144-4855-80ee-21268f24a627",
+      "items": [
+        {
+          "id": "6f0d8c20-f951-4706-8a97-f2a87c8e0b98",
+          "productId": "1daca540-d037-40c1-ab45-f5ac6982bbf2",
+          "productName": "SSD 1TB",
+          "productSku": "PROD-005",
+          "quantity": 1,
+          "subtotal": 89.99,
+          "unitPrice": 89.99
+        }
+      ],
+      "observations": "Seed: storage upgrade, awaiting confirmation",
+      "status": "PENDING",
+      "total": 89.99,
+      "updatedAt": "2026-12-10T15:28:47.830077Z",
+      "userId": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+      "version": 0
+    }
+  ],
+  "empty": false,
+  "first": true,
+  "last": false,
+  "number": 0,
+  "numberOfElements": 2,
+  "pageable": {
+    "offset": 0,
+    "pageNumber": 0,
+    "pageSize": 2,
+    "paged": true,
+    "sort": {
+      "empty": false,
+      "sorted": true,
+      "unsorted": false
+    },
+    "unpaged": false
+  },
+  "size": 2,
+  "sort": {
+    "empty": false,
+    "sorted": true,
+    "unsorted": false
+  },
+  "totalElements": 3,
+  "totalPages": 2
+}
+
+### Get one order -> 200
+$ GET /api/v1/orders/3f13901e-d579-4cb3-b750-aa2327045ec3
+Authorization: Bearer <redacted>
+HTTP 200
+{
+  "createdAt": "2026-12-10T15:32:05.775604Z",
+  "id": "3f13901e-d579-4cb3-b750-aa2327045ec3",
+  "items": [
+    {
+      "id": "6b056136-ff19-404e-9359-41887f72736c",
+      "productId": "1184f7c1-9d27-47b5-91f1-b0fc56e9b68c",
+      "productName": "Mouse Inal\u00e1mbrico",
+      "productSku": "PROD-002",
+      "quantity": 2,
+      "subtotal": 51.8,
+      "unitPrice": 25.9
+    }
+  ],
+  "observations": "Evidence example",
+  "status": "PENDING",
+  "total": 51.8,
+  "updatedAt": "2026-12-10T15:32:05.896523Z",
+  "userId": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+  "version": 0
+}
+
+### Confirm the order (OPERADOR) -> 200
+$ PATCH /api/v1/orders/3f13901e-d579-4cb3-b750-aa2327045ec3/status
+Authorization: Bearer <redacted>
+Content-Type: application/json
+{"status":"CONFIRMED"}
+HTTP 200
+{
+  "createdAt": "2026-12-10T15:32:05.775604Z",
+  "id": "3f13901e-d579-4cb3-b750-aa2327045ec3",
+  "items": [
+    {
+      "id": "6b056136-ff19-404e-9359-41887f72736c",
+      "productId": "1184f7c1-9d27-47b5-91f1-b0fc56e9b68c",
+      "productName": "Mouse Inal\u00e1mbrico",
+      "productSku": "PROD-002",
+      "quantity": 2,
+      "subtotal": 51.8,
+      "unitPrice": 25.9
+    }
+  ],
+  "observations": "Evidence example",
+  "status": "CONFIRMED",
+  "total": 51.8,
+  "updatedAt": "2026-12-10T15:32:06.399595676Z",
+  "userId": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+  "version": 1
+}
+
+### Invalid transition CONFIRMED -> PENDING -> 409
+$ PATCH /api/v1/orders/3f13901e-d579-4cb3-b750-aa2327045ec3/status
+Authorization: Bearer <redacted>
+Content-Type: application/json
+{"status":"PENDING"}
+HTTP 409
+{
+  "error": "Conflict",
+  "fieldErrors": {},
+  "message": "Transici\u00f3n de estado no permitida",
+  "path": "/api/v1/orders/3f13901e-d579-4cb3-b750-aa2327045ec3/status",
+  "status": 409,
+  "timestamp": "2026-12-10T15:32:06.521086051Z"
+}
+
+### No token -> 401
+$ GET /api/v1/orders?size=1
+HTTP 401
+{
+  "statusCode": 401,
+  "message": "Unauthorized",
+  "timestamp": "2026-12-10T15:32:06.626Z",
+  "path": "/api/v1/auth/me",
+  "requestId": "a80759d8-eb8b-4d36-be5b-f4f506305b2c"
+}
+
+### ADMIN creates an order -> 403
+$ POST /api/v1/orders
+Authorization: Bearer <redacted>
+Content-Type: application/json
+{"items":[{"productId":"1184f7c1-9d27-47b5-91f1-b0fc56e9b68c","quantity":1}]}
+HTTP 403
+{
+  "error": "Forbidden",
+  "fieldErrors": {},
+  "message": "Acceso denegado",
+  "path": "/api/v1/orders",
+  "status": 403,
+  "timestamp": "2026-12-10T15:32:06.744615676Z"
+}
+
+### Client-supplied unitPrice -> 400
+$ POST /api/v1/orders
+Authorization: Bearer <redacted>
+Content-Type: application/json
+{"items":[{"productId":"1184f7c1-9d27-47b5-91f1-b0fc56e9b68c","quantity":1,"unitPrice":0.01}]}
+HTTP 400
+{
+  "error": "Bad Request",
+  "fieldErrors": {},
+  "message": "JSON, tipo de dato o UUID inv\u00e1lido",
+  "path": "/api/v1/orders",
+  "status": 400,
+  "timestamp": "2026-12-10T15:32:06.900931760Z"
+}
+
+### Client-supplied userId -> 400
+$ POST /api/v1/orders
+Authorization: Bearer <redacted>
+Content-Type: application/json
+{"userId":"00000000-0000-0000-0000-000000000001","items":[{"productId":"1184f7c1-9d27-47b5-91f1-b0fc56e9b68c","quantity":1}]}
+HTTP 400
+{
+  "error": "Bad Request",
+  "fieldErrors": {},
+  "message": "JSON, tipo de dato o UUID inv\u00e1lido",
+  "path": "/api/v1/orders",
+  "status": 400,
+  "timestamp": "2026-12-10T15:32:07.033728093Z"
+}
+
+### Unknown product id -> 422
+$ POST /api/v1/orders
+Authorization: Bearer <redacted>
+Content-Type: application/json
+{"items":[{"productId":"00000000-0000-0000-0000-0000000000aa","quantity":1}]}
+HTTP 422
+{
+  "code": "PRODUCT_UNAVAILABLE",
+  "error": "Unprocessable Entity",
+  "fieldErrors": {},
+  "message": "Uno o m\u00e1s productos no est\u00e1n disponibles",
+  "path": "/api/v1/orders",
+  "productIds": [
+    "00000000-0000-0000-0000-0000000000aa"
+  ],
+  "status": 422,
+  "timestamp": "2026-12-10T15:32:07.182666926Z"
+}
+
+### Operator lists all orders (to find another client's order)
+$ GET /api/v1/orders?size=50
+Authorization: Bearer <redacted>
+HTTP 200
+{
+  "content": [
+    {
+      "createdAt": "2026-12-10T15:32:05.775604Z",
+      "id": "3f13901e-d579-4cb3-b750-aa2327045ec3",
+      "items": [
+        {
+          "id": "6b056136-ff19-404e-9359-41887f72736c",
+          "productId": "1184f7c1-9d27-47b5-91f1-b0fc56e9b68c",
+          "productName": "Mouse Inal\u00e1mbrico",
+          "productSku": "PROD-002",
+          "quantity": 2,
+          "subtotal": 51.8,
+          "unitPrice": 25.9
+        }
+      ],
+      "observations": "Evidence example",
+      "status": "CONFIRMED",
+      "total": 51.8,
+      "updatedAt": "2026-12-10T15:32:06.399596Z",
+      "userId": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+      "version": 1
+    },
+    {
+      "createdAt": "2026-12-10T15:30:19.446071Z",
+      "id": "f992f0ce-aad1-4355-a150-8c4c0b2a79dd",
+      "items": [
+        {
+          "id": "93ec8688-7eb9-4b5e-af1a-a6b69352aa95",
+          "productId": "27e07e8c-067c-45fc-af1b-f27a90909824",
+          "productName": "Laptop Lenovo ThinkPad",
+          "productSku": "PROD-001",
+          "quantity": 3,
+          "subtotal": 3600.0,
+          "unitPrice": 1200.0
+        }
+      ],
+      "observations": "Postman demo",
+      "status": "CANCELLED",
+      "total": 3600.0,
+      "updatedAt": "2026-12-10T15:30:20.265242Z",
+      "userId": "edf0ec69-0f3f-4160-b64f-0e5714d56532",
+      "version": 3
+    },
+    {
+      "createdAt": "2026-12-10T15:29:10.397058Z",
+      "id": "ae146454-ec5c-49d8-ace3-d2e490d3dd8c",
+      "items": [
+        {
+          "id": "a3a0c2d3-ee57-4704-9996-310b11d1d6df",
+          "productId": "27e07e8c-067c-45fc-af1b-f27a90909824",
+          "productName": "Laptop Lenovo ThinkPad",
+          "productSku": "PROD-001",
+          "quantity": 2,
+          "subtotal": 2400.0,
+          "unitPrice": 1200.0
+        }
+      ],
+      "observations": "e2e acceptance",
+      "status": "CANCELLED",
+      "total": 2400.0,
+      "updatedAt": "2026-12-10T15:29:10.832619Z",
+      "userId": "41f08500-1384-4542-87be-433308346181",
+      "version": 2
+    },
+    {
+      "createdAt": "2026-12-10T15:28:47.922044Z",
+      "id": "5c967930-77f3-455b-9149-5d3576fa6c74",
+      "items": [
+        {
+          "id": "2c4af9f6-ae18-4dfb-9dfc-e548227cae8e",
+          "productId": "40ed83ea-eee3-42a4-8456-53af6f4e7451",
+          "productName": "Teclado Mec\u00e1nico",
+          "productSku": "PROD-003",
+          "quantity": 2,
+          "subtotal": 130.0,
+          "unitPrice": 65.0
+        }
+      ],
+      "observations": "Seed: keyboard, cancelled by the customer request",
+      "status": "CANCELLED",
+      "total": 130.0,
+      "updatedAt": "2026-12-10T15:28:48.272865Z",
+      "userId": "0843e911-832e-467e-ada6-32db514ac663",
+      "version": 2
+    },
+    {
+      "createdAt": "2026-12-10T15:28:47.859102Z",
+      "id": "fa62101c-cc62-4b9c-a882-225e2d06df7e",
+      "items": [
+        {
+          "id": "ec409a9b-7328-4b45-b9c8-2dcda959ec8e",
+          "productId": "1184f7c1-9d27-47b5-91f1-b0fc56e9b68c",
+          "productName": "Mouse Inal\u00e1mbrico",
+          "productSku": "PROD-002",
+          "quantity": 1,
+          "subtotal": 25.9,
+          "unitPrice": 25.9
+        },
+        {
+          "id": "1967f546-78ac-4f2a-a3b6-c376bc185025",
+          "productId": "fbafef64-3852-444d-b207-39851ce3bd64",
+          "productName": "Router WiFi 6",
+          "productSku": "PROD-004",
+          "quantity": 1,
+          "subtotal": 95.5,
+          "unitPrice": 95.5
+        }
+      ],
+      "observations": "Seed: network and mouse, delivered",
+      "status": "COMPLETED",
+      "total": 121.4,
+      "updatedAt": "2026-12-10T15:28:48.136576Z",
+      "userId": "0843e911-832e-467e-ada6-32db514ac663",
+      "version": 2
+    },
+    {
+      "createdAt": "2026-12-10T15:28:47.808690Z",
+      "id": "5ed35d79-2144-4855-80ee-21268f24a627",
+      "items": [
+        {
+          "id": "6f0d8c20-f951-4706-8a97-f2a87c8e0b98",
+          "productId": "1daca540-d037-40c1-ab45-f5ac6982bbf2",
+          "productName": "SSD 1TB",
+          "productSku": "PROD-005",
+          "quantity": 1,
+          "subtotal": 89.99,
+          "unitPrice": 89.99
+        }
+      ],
+      "observations": "Seed: storage upgrade, awaiting confirmation",
+      "status": "PENDING",
+      "total": 89.99,
+      "updatedAt": "2026-12-10T15:28:47.830077Z",
+      "userId": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+      "version": 0
+    },
+    {
+      "createdAt": "2026-12-10T15:28:47.601791Z",
+      "id": "c71f6d61-8ec6-4efe-b8b5-c6b9321a6340",
+      "items": [
+        {
+          "id": "76cd0fe4-4077-4969-a347-8fc7d2e197ad",
+          "productId": "1184f7c1-9d27-47b5-91f1-b0fc56e9b68c",
+          "productName": "Mouse Inal\u00e1mbrico",
+          "productSku": "PROD-002",
+          "quantity": 2,
+          "subtotal": 51.8,
+          "unitPrice": 25.9
+        },
+        {
+          "id": "74dd0fdd-e039-4455-a042-e914ea23c561",
+          "productId": "40ed83ea-eee3-42a4-8456-53af6f4e7451",
+          "productName": "Teclado Mec\u00e1nico",
+          "productSku": "PROD-003",
+          "quantity": 1,
+          "subtotal": 65.0,
+          "unitPrice": 65.0
+        }
+      ],
+      "observations": "Seed: peripherals bundle, confirmed",
+      "status": "CONFIRMED",
+      "total": 116.8,
+      "updatedAt": "2026-12-10T15:28:48.021799Z",
+      "userId": "c52331cd-0a5f-4e7a-9a94-c9d9f2d4fe27",
+      "version": 1
+    }
+  ],
+  "empty": false,
+  "first": true,
+  "last": true,
+  "number": 0,
+  "numberOfElements": 7,
+  "pageable": {
+    "offset": 0,
+    "pageNumber": 0,
+    "pageSize": 50,
+    "paged": true,
+    "sort": {
+      "empty": false,
+      "sorted": true,
+      "unsorted": false
+    },
+    "unpaged": false
+  },
+  "size": 50,
+  "sort": {
+    "empty": false,
+    "sorted": true,
+    "unsorted": false
+  },
+  "totalElements": 7,
+  "totalPages": 1
+}
+
+another client's order id: f992f0ce-aad1-4355-a150-8c4c0b2a79dd
+
+### Another client's order -> 404
+$ GET /api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd
+Authorization: Bearer <redacted>
+HTTP 404
+{
+  "error": "Not Found",
+  "fieldErrors": {},
+  "message": "Orden no encontrada",
+  "path": "/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd",
+  "status": 404,
+  "timestamp": "2026-12-10T15:32:07.555461093Z"
+}
+

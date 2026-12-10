@@ -1,0 +1,160 @@
+
+> nx run gateway:test
+
+> bash test/run.sh
+
+auth.sh
+  ok   /api/v1/users without token -> 401
+  ok   /api/v1/users with bad token -> 401
+  ok   /api/v1/users with valid token -> users
+  ok   /api/v1/roles without token -> 401
+  ok   /api/v1/roles with bad token -> 401
+  ok   /api/v1/roles with valid token -> users
+  ok   /api/v1/user-roles without token -> 401
+  ok   /api/v1/user-roles with bad token -> 401
+  ok   /api/v1/user-roles with valid token -> users
+  ok   /api/v1/modulos without token -> 401
+  ok   /api/v1/modulos with bad token -> 401
+  ok   /api/v1/modulos with valid token -> users
+  ok   /api/v1/menus without token -> 401
+  ok   /api/v1/menus with bad token -> 401
+  ok   /api/v1/menus with valid token -> users
+  ok   /api/v1/auth/me without token -> 401
+  ok   /api/v1/auth/me with bad token -> 401
+  ok   /api/v1/auth/me with valid token -> users
+  ok   /api/v1/auth/logout without token -> 401
+  ok   /api/v1/auth/logout with bad token -> 401
+  ok   /api/v1/auth/logout with valid token -> users
+  ok   /api/v1/products without token -> 401
+  ok   /api/v1/products with bad token -> 401
+  ok   /api/v1/products with valid token -> products
+  ok   /api/v1/categories without token -> 401
+  ok   /api/v1/categories with bad token -> 401
+  ok   /api/v1/categories with valid token -> products
+  ok   /api/v1/product-categories without token -> 401
+  ok   /api/v1/product-categories with bad token -> 401
+  ok   /api/v1/product-categories with valid token -> products
+  ok   /api/v1/orders without token -> 401
+  ok   /api/v1/orders with bad token -> 401
+  ok   /api/v1/orders with valid token -> orders
+  ok   /api/v1/orders/7/items without token -> 401
+  ok   /api/v1/orders/7/items with bad token -> 401
+  ok   /api/v1/orders/7/items with valid token -> orders
+  ok   POST /api/v1/auth/login is public
+  ok   GET /api/v1/auth/google is public
+  ok   GET /api/v1/auth/google/callback is public
+  ok   POST /api/v1/auth/google/complete is public
+  ok   POST /api/v1/auth/google/register is public
+  ok   POST /api/v1/auth/email-code/verify is public
+  ok   POST /api/v1/users/register is public
+  ok   GET /api/v1/health is public
+  ok   GET /api/v1/health/products is public
+  ok   GET /api/v1/health/orders is public
+  ok   /api/v1/users without token stays protected
+  ok   /api/v1/auth/login/extra without token stays protected
+  ok   /ping without token -> 200
+  ok   / without token -> frontend
+  ok   forward auth sends only the Authorization header (plus Traefik forwarded headers)
+bodysize.sh
+  ok   2 MiB body to /api/v1/orders -> 413
+  ok   2 MiB body to /api/v1/products -> 413
+  ok   2 MiB body to public /api/v1/auth/login -> 413
+  ok   1 MiB + 1 byte body -> 413
+  ok   exactly 1 MiB body passes
+  ok   small body to /api/v1/orders passes
+  ok   small body to public /api/v1/auth/login passes
+  ok   2 MiB body to the frontend passes
+headers.sh
+  ok   /api route (valid token): X-Content-Type-Options
+  ok   /api route (valid token): X-Frame-Options
+  ok   /api route (valid token): Referrer-Policy
+  ok   /api route (public): X-Content-Type-Options
+  ok   /api route (public): X-Frame-Options
+  ok   /api route (public): Referrer-Policy
+  ok   /api 401 from forward auth: X-Content-Type-Options
+  ok   /api 401 from forward auth: X-Frame-Options
+  ok   /api 401 from forward auth: Referrer-Policy
+  ok   /ping: X-Content-Type-Options
+  ok   /ping: X-Frame-Options
+  ok   /ping: Referrer-Policy
+  ok   frontend /: X-Content-Type-Options
+  ok   frontend /: X-Frame-Options
+  ok   frontend /: Referrer-Policy
+  ok   frontend /dashboard: X-Content-Type-Options
+  ok   frontend /dashboard: X-Frame-Options
+  ok   frontend /dashboard: Referrer-Policy
+  ok   /ws/stock: X-Content-Type-Options
+  ok   /ws/stock: X-Frame-Options
+  ok   /ws/stock: Referrer-Policy
+  ok   /api route has a restrictive CSP
+  ok   /api public route has a restrictive CSP
+  ok   /api 401 has a restrictive CSP
+  ok   frontend has no CSP
+  ok   /ping has no CSP
+  ok   Server header is removed
+  ok   X-Powered-By header is removed
+internal.sh
+  ok   /internal is not exposed
+  ok   /internal/ is not exposed
+  ok   /internal/v1/products?ids=x is not exposed
+  ok   /internal/v1/users/x is not exposed
+  ok   /internal/v1/stock/reservations/x is not exposed
+  ok   PUT /internal/v1/stock/reservations/x is not exposed
+  ok   /internals still falls to the frontend
+ratelimit.sh
+  ok   shipped routes.yml has average 50 / burst 100 and the test copy is lowered
+  ok   burst of 40 requests: 5 served, 35 rejected with 429
+  ok   request over the limit is answered 429 by the gateway itself
+  ok   /ping is not rate limited
+  ok   frontend is not rate limited
+  ok   bucket refills and a spoofed X-Forwarded-For does not bypass the limit (6 served, 24 rejected)
+routes.sh
+  ok   /api/v1/auth -> users
+  ok   /api/v1/auth/123 -> users
+  ok   /api/v1/users -> users
+  ok   /api/v1/users/123 -> users
+  ok   /api/v1/roles -> users
+  ok   /api/v1/roles/123 -> users
+  ok   /api/v1/modulos -> users
+  ok   /api/v1/modulos/123 -> users
+  ok   /api/v1/menus -> users
+  ok   /api/v1/menus/123 -> users
+  ok   /api/v1/user-roles -> users
+  ok   /api/v1/user-roles/123 -> users
+  ok   /api/v1/health -> users
+  ok   /api/v1/products -> products
+  ok   /api/v1/products/42 -> products
+  ok   /api/v1/categories -> products
+  ok   /api/v1/categories/42 -> products
+  ok   /api/v1/product-categories -> products
+  ok   /api/v1/product-categories/42 -> products
+  ok   /api/v1/health/products -> products as /health
+  ok   /api/v1/orders -> orders
+  ok   /api/v1/orders/7 -> orders
+  ok   / -> frontend
+  ok   /dashboard -> frontend
+  ok   /ping answers 200
+  ok   /api/v1/health/orders -> orders as /actuator/health
+websocket.sh
+  ok   /ws/stock -> products without a token
+  ok   /ws/stock passes the Upgrade and Connection headers through
+  ok   /ws/stock with an Origin header -> products
+  ok   /ws/stock without upgrade headers -> products
+  ok   /ws/other still falls to the frontend
+
+assertions: 131, passed: 131, failed: 0
+
+
+
+ NX   Successfully ran target test for project gateway
+
+
+  Run duration:      1m 9s
+  Cache:             Skipped (--skip-nx-cache)
+  Critical path:     1m 9s (1 task)
+  Recoverable time:  <1ms
+
+  Recommendations:
+    - Cache: drop --skip-nx-cache to restore unchanged tasks instantly.
+    - Speed up or split the longest tasks on the critical path:
+        gateway:test    1m 9s

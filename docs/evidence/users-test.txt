@@ -1,0 +1,26 @@
+> nx run users:test
+> npm test
+> user-service@0.0.1 test
+> vitest run
+ RUN  v4.1.12 ~/University/ss/secure-shop-wt/p3-final/ms-users-nestjs
+ Test Files  11 passed (11)
+      Tests  68 passed (68)
+   Start at  10:24:42
+   Duration  1.97s (transform 1.16s, setup 0ms, import 7.16s, tests 475ms, environment 1ms)
+> npm run test:e2e
+> user-service@0.0.1 test:e2e
+> vitest run --config ./vitest.config.e2e.ts
+ RUN  v4.1.12 ~/University/ss/secure-shop-wt/p3-final/ms-users-nestjs
+ Test Files  12 passed (12)
+      Tests  110 passed (110)
+   Start at  10:24:44
+   Duration  35.50s (transform 1.15s, setup 0ms, import 16.11s, tests 210.28s, environment 4ms)
+ NX   Successfully ran target test for project users
+  Run duration:      38.7s
+  Cache:             Skipped (--skip-nx-cache)
+  Critical path:     38.6s (1 task)
+  Recoverable time:  <1ms
+  Recommendations:
+    - Cache: drop --skip-nx-cache to restore unchanged tasks instantly.
+    - Speed up or split the longest tasks on the critical path:
+        users:test    38.6s

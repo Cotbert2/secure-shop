@@ -1,0 +1,242 @@
+(node:38346) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+SecureShop - Secure orders demo
+
+❏ 00 Health and gateway
+↳ Gateway and users health
+  GET http://localhost:8088/api/v1/health [200 OK, 832B, 31ms]
+  ✓  returns 200
+  ✓  X-Frame-Options is DENY (T-10)
+  ✓  X-Content-Type-Options is nosniff (T-10)
+  ✓  Content-Security-Policy is present
+
+↳ Products health
+  GET http://localhost:8088/api/v1/health/products [200 OK, 306B, 14ms]
+  ✓  returns 200
+
+↳ Orders health
+  GET http://localhost:8088/api/v1/health/orders [200 OK, 506B, 58ms]
+  ✓  returns 200
+
+❏ 01 Auth
+↳ Login ADMIN (jperez)
+  POST http://localhost:8088/api/v1/auth/login [200 OK, 1.24kB, 109ms]
+  ✓  returns 200
+  ✓  user has the ADMIN role
+
+↳ Login OPERADOR (amendoza)
+  POST http://localhost:8088/api/v1/auth/login [200 OK, 1.25kB, 133ms]
+  ✓  returns 200
+  ✓  user has the OPERADOR role
+
+↳ Login CLIENTE (cvega)
+  POST http://localhost:8088/api/v1/auth/login [200 OK, 1.24kB, 79ms]
+  ✓  returns 200
+  ✓  user has the CLIENTE role
+
+↳ Who am I (CLIENTE)
+  GET http://localhost:8088/api/v1/auth/me [200 OK, 872B, 9ms]
+  ✓  returns 200
+  ✓  returns the caller id
+
+❏ 02 Users and roles (ADMIN)
+↳ List roles
+  GET http://localhost:8088/api/v1/roles?page=1&limit=100 [200 OK, 1.48kB, 19ms]
+  ✓  returns 200
+  ✓  CLIENTE and OPERADOR exist
+
+↳ Create user
+  POST http://localhost:8088/api/v1/users [201 Created, 1.2kB, 84ms]
+  ✓  returns 201
+  ✓  returns id and generated username
+
+↳ Assign CLIENTE
+  POST http://localhost:8088/api/v1/user-roles [201 Created, 974B, 24ms]
+  ✓  returns 2xx
+
+↳ Assign OPERADOR to the same user is rejected (T-18)
+  POST http://localhost:8088/api/v1/user-roles [409 Conflict, 978B, 11ms]
+  ✓  returns 409: CLIENTE and OPERADOR are mutually exclusive
+
+↳ Login new CLIENTE
+  POST http://localhost:8088/api/v1/auth/login [200 OK, 1.3kB, 85ms]
+  ✓  login is not throttled (after folder 08 wait 60 s)
+  ✓  returns 200
+  ✓  roles are exactly [CLIENTE]
+
+❏ 03 Products
+↳ List products
+  GET http://localhost:8088/api/v1/products [200 OK, 1.99kB, 22ms]
+  ✓  returns 200
+  ✓  an active product with 3 <= stock <= 99 exists
+
+↳ Get product
+  GET http://localhost:8088/api/v1/products/27e07e8c-067c-45fc-af1b-f27a90909824 [200 OK, 623B, 13ms]
+  ✓  returns 200
+  ✓  sku matches
+
+❏ 04 Client orders (CLIENTE)
+↳ Create order
+  POST http://localhost:8088/api/v1/orders [201 Created, 917B, 72ms]
+  ✓  returns 201
+  ✓  status is PENDING
+  ✓  owner comes from the token (T-03)
+  ✓  unit price set by the server (T-05)
+  ✓  total is 2 x price
+
+↳ Stock decreased by 2
+  GET http://localhost:8088/api/v1/products/27e07e8c-067c-45fc-af1b-f27a90909824 [200 OK, 622B, 11ms]
+  ✓  returns 200
+  ✓  stock is before - 2
+
+↳ List my orders
+  GET http://localhost:8088/api/v1/orders?page=0&size=20 [200 OK, 1.22kB, 21ms]
+  ✓  returns 200
+  ✓  only own orders are listed (T-13)
+
+↳ Get my order
+  GET http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd [200 OK, 906B, 19ms]
+  ✓  returns 200
+
+↳ Change item quantity to 3
+  PATCH http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd/items/93ec8688-7eb9-4b5e-af1a-a6b69352aa95 [200 OK, 909B, 39ms]
+  ✓  returns 200
+  ✓  quantity is 3
+
+↳ Stock decreased by 3 in total (T-09)
+  GET http://localhost:8088/api/v1/products/27e07e8c-067c-45fc-af1b-f27a90909824 [200 OK, 622B, 10ms]
+  ✓  returns 200
+  ✓  stock is before - 3
+
+↳ Another CLIENTE cannot read this order (T-13)
+  GET http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd [404 Not Found, 626B, 16ms]
+  ✓  returns 404 for an order of another client
+
+❏ 05 Abuse cases
+↳ Orders without a token (T-01)
+  GET http://localhost:8088/api/v1/orders [401 Unauthorized, 924B, 5ms]
+  ✓  returns 401
+
+↳ Internal API through the gateway (T-02)
+  GET http://localhost:8088/internal/v1/products?ids=27e07e8c-067c-45fc-af1b-f27a90909824 [404 Not Found, 176B, 2ms]
+  ✓  returns 404: internal routes are not published
+
+↳ Owner in the body is rejected (T-03)
+  POST http://localhost:8088/api/v1/orders [400 Bad Request, 609B, 13ms]
+  ✓  returns 400
+
+↳ Price in the body is rejected (T-05)
+  POST http://localhost:8088/api/v1/orders [400 Bad Request, 609B, 24ms]
+  ✓  returns 400
+
+↳ Unknown product (T-06)
+  POST http://localhost:8088/api/v1/orders [422 Unprocessable Entity, 717B, 23ms]
+  ✓  returns 422
+
+↳ Quantity above stock (T-08)
+  POST http://localhost:8088/api/v1/orders [409 Conflict, 694B, 32ms]
+  ✓  returns 409
+
+↳ ADMIN cannot create orders (T-17)
+  POST http://localhost:8088/api/v1/orders [403 Forbidden, 599B, 11ms]
+  ✓  returns 403
+
+↳ OPERADOR cannot list users (T-19)
+  GET http://localhost:8088/api/v1/users [403 Forbidden, 934B, 9ms]
+  ✓  returns 403
+
+↳ OPERADOR can still read its own identity
+  GET http://localhost:8088/api/v1/auth/me [200 OK, 879B, 17ms]
+  ✓  returns 200
+
+↳ CLIENTE cannot change order status (T-17)
+  PATCH http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd/status [403 Forbidden, 643B, 11ms]
+  ✓  returns 403
+
+↳ ADMIN cannot change order status (T-17)
+  PATCH http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd/status [403 Forbidden, 643B, 10ms]
+  ✓  returns 403
+
+↳ Body above 1 MiB (T-15)
+  POST http://localhost:8088/api/v1/orders [413 Request Entity Too Large, 296B, 3ms]
+  ✓  returns 413: the gateway caps request bodies at 1 MiB
+
+❏ 06 Operator flow (OPERADOR)
+↳ Confirm order
+  PATCH http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd/status [200 OK, 911B, 26ms]
+  ✓  returns 200
+  ✓  status is CONFIRMED
+
+↳ CLIENTE cannot edit a confirmed order (T-07)
+  PATCH http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd/items/93ec8688-7eb9-4b5e-af1a-a6b69352aa95 [409 Conflict, 692B, 15ms]
+  ✓  returns 409
+
+↳ Invalid transition back to PENDING (T-07)
+  PATCH http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd/status [409 Conflict, 646B, 16ms]
+  ✓  returns 409
+
+↳ Cancel order
+  PATCH http://localhost:8088/api/v1/orders/f992f0ce-aad1-4355-a150-8c4c0b2a79dd/status [200 OK, 911B, 32ms]
+  ✓  returns 200
+  ✓  status is CANCELLED
+
+↳ Stock restored (T-16)
+  GET http://localhost:8088/api/v1/products/27e07e8c-067c-45fc-af1b-f27a90909824 [200 OK, 623B, 11ms]
+  ✓  returns 200
+  ✓  stock is back to its original value
+
+❏ 07 Soft delete (CLIENTE)
+↳ Create a second order
+  POST http://localhost:8088/api/v1/orders [201 Created, 907B, 40ms]
+  ✓  returns 201
+
+↳ Stock decreased by 1
+  GET http://localhost:8088/api/v1/products/27e07e8c-067c-45fc-af1b-f27a90909824 [200 OK, 622B, 12ms]
+  ✓  returns 200
+  ✓  stock is before - 1
+
+↳ Delete the second order
+  DELETE http://localhost:8088/api/v1/orders/d758fed4-d4b6-4561-9bd3-cc8581dd7fb6 [204 No Content, 385B, 50ms]
+  ✓  returns 204
+
+↳ Deleted order is gone
+  GET http://localhost:8088/api/v1/orders/d758fed4-d4b6-4561-9bd3-cc8581dd7fb6 [404 Not Found, 626B, 15ms]
+  ✓  returns 404
+
+↳ Stock restored after delete
+  GET http://localhost:8088/api/v1/products/27e07e8c-067c-45fc-af1b-f27a90909824 [200 OK, 623B, 14ms]
+  ✓  returns 200
+  ✓  stock is back to its original value
+
+❏ 08 Brute force (run last)
+↳ Sixth failed login is throttled (CWE-307)
+  POST http://localhost:8088/api/v1/auth/login [401 Unauthorized, 933B, 89ms]
+  POST http://localhost:8088/api/v1/auth/login [429 Too Many Requests, 898B, 5ms]
+  POST http://localhost:8088/api/v1/auth/login [429 Too Many Requests, 898B, 4ms]
+  POST http://localhost:8088/api/v1/auth/login [429 Too Many Requests, 898B, 4ms]
+  POST http://localhost:8088/api/v1/auth/login [429 Too Many Requests, 898B, 3ms]
+  POST http://localhost:8088/api/v1/auth/login [429 Too Many Requests, 898B, 4ms]
+  ✓  returns 429: at most 5 logins per minute per IP
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                49 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                44 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 6 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │                70 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 2.3s                                       │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 15.3kB (approx)                           │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 28ms [min: 2ms, max: 133ms, s.d.: 29ms] │
+└────────────────────────────────────────────────────────────────┘
+exit 0

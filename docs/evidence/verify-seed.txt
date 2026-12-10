@@ -1,0 +1,11 @@
+OK: login as jperez returned 200 with an accessToken
+OK: GET /api/v1/products returned a non-empty list
+OK: seeded users resolved in users_db
+OK: 4 sample orders exist and every owner id matches a seeded user id in users_db
+OK: every order item references an existing product in product_db
+OK: every unit price equals the catalog price
+OK: stock_movements rows exist for the sample orders and their net deltas match the item quantities
+OK: product stock reflects the stock movements
+OK: 5 status history rows were written by amendoza
+OK: running orders-seed a second time left the order count at 4
+exit 0
