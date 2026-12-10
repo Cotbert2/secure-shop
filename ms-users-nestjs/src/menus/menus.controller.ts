@@ -13,13 +13,13 @@ export class MenusController {
   constructor(private readonly menus: MenusService) {}
 
   @Get()
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findAll(@Param('moduloId', new ParseUUIDPipe({ version: '4' })) moduloId: string) {
     return this.menus.findAll(moduloId);
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findOne(
     @Param('moduloId', new ParseUUIDPipe({ version: '4' })) moduloId: string,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
@@ -64,6 +64,7 @@ export class MyMenusController {
   constructor(private readonly menus: MenusService) {}
 
   @Get('mis-roles')
+  @Roles('ADMIN', 'CLIENTE')
   findMyMenus(@CurrentUser() user: AuthenticatedUser) {
     return this.menus.forRoles(user.roles);
   }
@@ -76,7 +77,7 @@ export class RoleMenuController {
   constructor(private readonly menus: MenusService) {}
 
   @Get()
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findRoleMenu(@Param('roleId', new ParseUUIDPipe({ version: '4' })) roleId: string) {
     return this.menus.forRole(roleId);
   }

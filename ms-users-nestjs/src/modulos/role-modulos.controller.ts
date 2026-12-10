@@ -21,7 +21,7 @@ export class RoleModulosController {
   }
 
   @Get()
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findByRole(@Param('roleId', new ParseUUIDPipe({ version: '4' })) roleId: string) {
     return this.assignments.findByRole(roleId);
   }

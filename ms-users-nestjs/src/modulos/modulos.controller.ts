@@ -19,13 +19,13 @@ export class ModulosController {
   }
 
   @Get()
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findAll(@Query() pagination: PaginationQueryDto) {
     return this.modulos.findAll(pagination);
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findOne(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
     return this.modulos.findOne(id);
   }

@@ -37,7 +37,7 @@ export class UserRolesController {
   }
 
   @Get('user/:userId')
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findByUser(
     @Param(
       'userId',

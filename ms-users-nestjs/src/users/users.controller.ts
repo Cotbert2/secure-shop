@@ -61,7 +61,7 @@ export class UsersController {
   }
 
   @Get()
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findAll(
     @Query()
     pagination: PaginationQueryDto,
@@ -70,7 +70,7 @@ export class UsersController {
   }
 
   @Get('cedula/:cedula')
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findByCedula(
     @Param('cedula', CedulaPipe)
     cedula: string,
@@ -79,16 +79,19 @@ export class UsersController {
   }
 
   @Get('me')
+  @Roles('ADMIN', 'CLIENTE')
   async profile(@CurrentUser() user: AuthenticatedUser) {
     return { ...(await this.usersService.getProfile(user.userId)), roles: user.roles };
   }
 
   @Patch('me')
+  @Roles('ADMIN', 'CLIENTE')
   updateProfile(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(user.userId, dto);
   }
 
   @Patch('me/password')
+  @Roles('ADMIN', 'CLIENTE')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.NO_CONTENT)
   changePassword(@CurrentUser() user: AuthenticatedUser, @Body() dto: ChangePasswordDto) {
@@ -96,7 +99,7 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   findOne(
     @Param(
       'id',
@@ -110,7 +113,7 @@ export class UsersController {
   }
 
   @Get(':id/avatar')
-  @Roles('ADMIN', 'OPERADOR')
+  @Roles('ADMIN')
   avatar(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
     return this.usersService.getAvatar(id);
   }
