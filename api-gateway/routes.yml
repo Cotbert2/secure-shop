@@ -36,6 +36,13 @@ http:
       middlewares: [rate-limit, body-limit, products-health-path]
       service: products
 
+    # Stock websocket (contract 5). No forward auth: the client authenticates
+    # in-band with a first message. Traefik proxies the Upgrade handshake.
+    stock-ws:
+      entryPoints: [web]
+      rule: Path(`/ws/stock`)
+      service: products
+
     orders-health:
       entryPoints: [web]
       rule: Path(`/api/v1/health/orders`)
