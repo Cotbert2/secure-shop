@@ -152,3 +152,41 @@ def make_product(engine: Engine, client: TestClient) -> Iterator[Callable[..., d
                 text("DELETE FROM products WHERE id = ANY(:ids)"),
                 {"ids": created},
             )
+
+
+USERS_TOKENS = {
+    "good-token": {
+        "userId": "7a1c2f0e-6a8b-4b53-9d7e-0f6c1d2e3a4b",
+        "username": "jdoe",
+        "email": "jdoe@example.com",
+        "roles": ["CLIENTE"],
+    },
+}
+
+
+@pytest.fixture
+def users_service(client: TestClient, app) -> Iterator[list[str]]:
+    """Replace the users client with a mock of GET /api/v1/auth/me.
+
+    Yields the list of Authorization headers the mock received, so a test can
+    assert the users service was (or was not) called.
+    """
+    import httpx
+
+    received: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        authorization = request.headers.get("authorization", "")
+        received.append(authorization)
+        user = USERS_TOKENS.get(authorization.removeprefix("Bearer "))
+        if user is None:
+            return httpx.Response(401, json={"message": "Unauthorized"})
+        return httpx.Response(200, json=user)
+
+    original = app.state.user_service_client
+    app.state.user_service_client = httpx.AsyncClient(
+        base_url="http://users.test",
+        transport=httpx.MockTransport(handler),
+    )
+    yield received
+    app.state.user_service_client = original

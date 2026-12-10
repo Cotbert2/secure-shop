@@ -43,10 +43,27 @@ class Settings(BaseSettings):
     # When unset or empty every internal request is rejected with 401.
     PRODUCTS_SERVICE_TOKEN: str | None = None
 
+    # ==========================================
+    # Stock websocket
+    # ==========================================
+
+    # Comma separated list of allowed Origin header values.
+    WS_ALLOWED_ORIGINS: str = ""
+
+    WS_AUTH_TIMEOUT_SECONDS: float = 5.0
+
     model_config = SettingsConfigDict(
         env_file=".env",
         case_sensitive=True,
     )
+
+    @property
+    def ws_allowed_origins(self) -> set[str]:
+        return {
+            origin.strip()
+            for origin in self.WS_ALLOWED_ORIGINS.split(",")
+            if origin.strip()
+        }
 
     @property
     def DATABASE_URL(self) -> URL:

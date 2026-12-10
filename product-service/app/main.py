@@ -10,6 +10,10 @@ from app.api.internal.router import (
     internal_router,
 )
 
+from app.api.ws import (
+    ws_router,
+)
+
 from app.api.v1.api import (
     api_router,
 )
@@ -109,4 +113,8 @@ app.include_router(
 
 app.include_router(
     internal_router,
+)
+
+app.include_router(
+    ws_router,
 )
