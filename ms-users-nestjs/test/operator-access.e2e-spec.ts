@@ -60,6 +60,9 @@ const authenticationRoutes: [Verb, string][] = [
   ['POST', '/users/register'],
 ];
 
+/** Service-token routes outside the /api prefix. A user bearer token, operator included, is not accepted. */
+const internalRoutes: [Verb, string][] = [['GET', '/internal/v1/users/:userId']];
+
 const key = (verb: string, path: string) => `${verb} ${path}`;
 
 function fill(path: string): string {
@@ -86,7 +89,7 @@ describe('Operator access (e2e)', () => {
   const call = (verb: Verb, path: string, token: string) =>
     request(h.app.getHttpServer())[verb.toLowerCase() as 'get'](`/api/v1${fill(path)}`).set('Authorization', `Bearer ${token}`).send({});
 
-  it('every route of the service is classified as forbidden or authentication', () => {
+  it('every route of the service is classified', () => {
     const verbs: Record<number, Verb> = {
       [RequestMethod.GET]: 'GET',
       [RequestMethod.POST]: 'POST',
@@ -108,7 +111,7 @@ describe('Operator access (e2e)', () => {
         discovered.add(key(verbs[method], `/${[base, path].filter(part => part && part !== '/').join('/')}`));
       }
     }
-    const classified = new Set([...forbiddenForOperator, ...authenticationRoutes].map(([v, p]) => key(v, p)));
+    const classified = new Set([...forbiddenForOperator, ...authenticationRoutes, ...internalRoutes].map(([v, p]) => key(v, p)));
     expect([...discovered].filter(route => !classified.has(route))).toEqual([]);
     expect([...classified].filter(route => !discovered.has(route))).toEqual([]);
   });
@@ -116,6 +119,13 @@ describe('Operator access (e2e)', () => {
   it.each(forbiddenForOperator)('forbids an operator on %s %s', async (verb, path) => {
     const response = await call(verb, path, operator.token);
     expect(response.status).toBe(403);
+  });
+
+  it.each(internalRoutes)('does not accept an operator bearer token on %s %s', async (verb, path) => {
+    const response = await request(h.app.getHttpServer())
+      [verb.toLowerCase() as 'get'](fill(path))
+      .set('Authorization', `Bearer ${operator.token}`);
+    expect(response.status).toBe(401);
   });
 
   it('lets an operator read its own identity', async () => {

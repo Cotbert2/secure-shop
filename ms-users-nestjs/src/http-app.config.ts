@@ -1,5 +1,6 @@
 import {
   ClassSerializerInterceptor,
+  RequestMethod,
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
@@ -76,7 +77,9 @@ export function configureHttpApp(app: NestExpressApplication): void {
   /*
    * /api/v1/...
    */
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'internal/*path', method: RequestMethod.ALL }],
+  });
 
   app.enableVersioning({
     type: VersioningType.URI,

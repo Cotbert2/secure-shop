@@ -419,6 +419,23 @@ export class UsersService {
       .getOne();
   }
 
+  /**
+   * Lookup for other services. Soft-deleted users do not exist; a deactivated
+   * user is reported with active=false. Only active assignments of active
+   * roles are returned.
+   */
+  async lookupForService(id: string): Promise<{ userId: string; active: boolean; roles: string[] }> {
+    const user = await this.usersRepository
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.userRoles', 'userRole', 'userRole.estado = TRUE')
+      .leftJoinAndSelect('userRole.role', 'role', 'role.estado = TRUE AND role.fechaEliminacion IS NULL')
+      .where('user.id = :id', { id })
+      .getOne();
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    const roles = user.userRoles.flatMap(userRole => (userRole.role ? [userRole.role.rol] : []));
+    return { userId: user.id, active: user.estado, roles: [...new Set(roles)].sort() };
+  }
+
   async incrementTokenVersion(userId: string): Promise<void> {
     const result = await this.usersRepository.increment(
       {

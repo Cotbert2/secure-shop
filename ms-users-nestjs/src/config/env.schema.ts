@@ -50,6 +50,15 @@ export const envSchema = z.object({
 
   JWT_AUDIENCE: z.string().min(1).default('secure-shop-api'),
 
+  /*
+   * Shared secret for /internal/v1 calls from other services.
+   * Without it every internal request is rejected.
+   */
+  USERS_SERVICE_TOKEN: z.preprocess(
+    value => value === '' ? undefined : value,
+    z.string().min(32, 'USERS_SERVICE_TOKEN debe tener al menos 32 caracteres').optional(),
+  ),
+
   GOOGLE_CLIENT_ID: optionalSecret,
   GOOGLE_CLIENT_SECRET: optionalSecret,
   GOOGLE_REDIRECT_URI: z.url().default('http://localhost:3001/api/v1/auth/google/callback'),
