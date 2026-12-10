@@ -4,6 +4,22 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
+orders:
+  clients:
+    users:
+      base-url: ${USER_SERVICE_URL:http://localhost:3001}
+      service-token: ${USERS_SERVICE_TOKEN:}
+      connect-timeout: 2s
+      read-timeout: 3s
+    products:
+      base-url: ${PRODUCT_SERVICE_URL:http://localhost:8000}
+      service-token: ${PRODUCTS_SERVICE_TOKEN:}
+      connect-timeout: 2s
+      read-timeout: 5s
 
 management:
   endpoints:

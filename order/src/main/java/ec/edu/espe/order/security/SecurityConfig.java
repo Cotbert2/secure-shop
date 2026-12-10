@@ -1,0 +1,40 @@
+package ec.edu.espe.order.security;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import tools.jackson.databind.json.JsonMapper;
+
+@Configuration(proxyBeanMethods = false)
+public class SecurityConfig {
+
+	@Bean
+	SecurityFilterChain securityFilterChain(HttpSecurity http, UsersClient usersClient, JsonMapper jsonMapper)
+			throws Exception {
+		SecurityErrorWriter errorWriter = new SecurityErrorWriter(jsonMapper);
+		http
+				.csrf(AbstractHttpConfigurer::disable)
+				.httpBasic(AbstractHttpConfigurer::disable)
+				.formLogin(AbstractHttpConfigurer::disable)
+				.logout(AbstractHttpConfigurer::disable)
+				.requestCache(cache -> cache.disable())
+				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				.authorizeHttpRequests(auth -> auth
+						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+						.anyRequest().authenticated())
+				.exceptionHandling(handling -> handling
+						.authenticationEntryPoint((request, response, ex) -> errorWriter.write(request, response,
+								HttpStatus.UNAUTHORIZED, "Autenticación requerida"))
+						.accessDeniedHandler((request, response, ex) -> errorWriter.write(request, response,
+								HttpStatus.FORBIDDEN, "Acceso denegado")))
+				.addFilterBefore(new UsersServiceAuthenticationFilter(usersClient, errorWriter),
+						BasicAuthenticationFilter.class);
+		return http.build();
+	}
+
+}

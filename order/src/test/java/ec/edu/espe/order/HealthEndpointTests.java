@@ -29,13 +29,13 @@ class HealthEndpointTests {
 	}
 
 	@Test
-	void envEndpointIsNotExposed() throws Exception {
-		mockMvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
+	void envEndpointIsNotReachableWithoutCredentials() throws Exception {
+		mockMvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
 	}
 
 	@Test
-	void beansEndpointIsNotExposed() throws Exception {
-		mockMvc.perform(get("/actuator/beans")).andExpect(status().isNotFound());
+	void beansEndpointIsNotReachableWithoutCredentials() throws Exception {
+		mockMvc.perform(get("/actuator/beans")).andExpect(status().isUnauthorized());
 	}
 
 }
