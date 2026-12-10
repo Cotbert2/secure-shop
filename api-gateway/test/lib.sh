@@ -3,6 +3,8 @@
 
 COMPOSE_FILE="${COMPOSE_FILE:-$(dirname "${BASH_SOURCE[0]}")/compose.yaml}"
 GATEWAY_URL="${GATEWAY_URL:-http://gateway:8088}"
+# Token accepted by the stub users service on /api/v1/auth/me.
+AUTH=(-H "Authorization: Bearer valid-token")
 PASSED=0
 FAILED=0
 
@@ -79,11 +81,13 @@ assert_header() {
   if [ "$got" = "$expected" ]; then _ok "$desc"; else _fail "$desc" "header $name: expected '$expected', got '$got'"; fi
 }
 
-# wait_for_gateway: poll /ping through the probe until it answers 200.
+# wait_for_gateway: poll /ping through the probe until it answers 200 and the
+# users stub (which backs forward auth) answers directly.
 wait_for_gateway() {
   local i
   for i in $(seq 1 30); do
-    if [ "$(status_of "$(request GET /ping 2>/dev/null || true)")" = "200" ]; then return 0; fi
+    if [ "$(status_of "$(request GET /ping 2>/dev/null || true)")" = "200" ] \
+       && compose exec -T probe curl -sf --max-time 2 http://users:3001/__last-auth-headers >/dev/null 2>&1; then return 0; fi
     sleep 1
   done
   echo "gateway did not become ready" >&2

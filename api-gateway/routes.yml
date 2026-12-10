@@ -1,15 +1,32 @@
 http:
   routers:
-    users:
+    # Public users endpoints: no forward auth. Explicit priority so they win
+    # over the protected users router below.
+    users-public:
       entryPoints: [web]
       rule: >-
         Path(`/api/v1/health`) ||
-        PathRegexp(`^/api/v1/(auth|users|roles|modulos|menus|user-roles)(/|$)`)
+        Path(`/api/v1/auth/login`) ||
+        Path(`/api/v1/auth/google`) ||
+        Path(`/api/v1/auth/google/callback`) ||
+        Path(`/api/v1/auth/google/complete`) ||
+        Path(`/api/v1/auth/google/register`) ||
+        Path(`/api/v1/auth/email-code/verify`) ||
+        Path(`/api/v1/users/register`)
+      priority: 100
+      service: users
+
+    users:
+      entryPoints: [web]
+      rule: PathRegexp(`^/api/v1/(auth|users|roles|modulos|menus|user-roles)(/|$)`)
+      priority: 10
+      middlewares: [auth]
       service: users
 
     products:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/(products|categories|product-categories)(/|$)`)
+      middlewares: [auth]
       service: products
 
     products-health:
@@ -27,6 +44,7 @@ http:
     orders:
       entryPoints: [web]
       rule: PathRegexp(`^/api/v1/orders(/|$)`)
+      middlewares: [auth]
       service: orders
 
     frontend:
@@ -40,6 +58,16 @@ http:
       service: frontend
 
   middlewares:
+    # Edge authentication. The users service validates the bearer token on
+    # /api/v1/auth/me; only Authorization is forwarded to it. Backends still
+    # validate tokens themselves (defense in depth), so no identity headers are
+    # injected. trustForwardHeader is left at its default (false).
+    auth:
+      forwardAuth:
+        address: http://users:3001/api/v1/auth/me
+        authRequestHeaders:
+          - Authorization
+
     products-health-path:
       replacePath:
         path: /health
