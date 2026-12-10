@@ -104,7 +104,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://order-db:3306/order_db?allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: order_app
       SPRING_DATASOURCE_PASSWORD: ${ORDER_DB_PASSWORD:?Configura ORDER_DB_PASSWORD en .env}
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
     depends_on:
       order-db:
         condition: service_healthy
