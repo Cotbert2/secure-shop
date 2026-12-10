@@ -18,6 +18,8 @@ import { CreateUserRoleDto } from './dto/create-user-role.dto.js';
 import { User } from '../users/entities/user.entity.js';
 import { UserNotices } from '../users/user-notices.service.js';
 import { UserRole } from './entities/user-role.entity.js';
+import { Role } from '../roles/entities/role.entity.js';
+import { ROLE_EXCLUSIVITY_MESSAGE, violatesRoleExclusivity } from './role-exclusivity.js';
 
 @Injectable()
 export class UserRolesService {
@@ -51,6 +53,7 @@ export class UserRolesService {
     try {
       return await this.userRolesRepository.manager.transaction(async manager => {
         const email = await this.userEmail(manager, dto.userId);
+        await this.assertRoleExclusivity(manager, dto.userId, dto.roleId);
         await manager.insert(UserRole, relation);
         await this.notices.enqueue(manager, email, 'Rol asignado a tu cuenta');
         return manager.findOneByOrFail(UserRole, { userId: dto.userId, roleId: dto.roleId });
@@ -103,6 +106,7 @@ export class UserRolesService {
         const previous = await manager.findOneBy(UserRole, { userId, roleId });
         if (!previous) throw new NotFoundException('La asignación usuario-rol no existe');
         if (previous.roleId === dto.roleId && previous.estado === dto.estado) return;
+        if (dto.estado) await this.assertRoleExclusivity(manager, userId, dto.roleId, roleId);
         await manager.update(UserRole, { userId, roleId }, dto);
         await this.notices.enqueue(manager, email, 'Asignación de rol actualizada');
       });
@@ -121,6 +125,30 @@ export class UserRolesService {
       if (!result.affected) throw new NotFoundException('La asignación usuario-rol no existe');
       await this.notices.enqueue(manager, email, 'Rol retirado de tu cuenta');
     });
+  }
+
+  /**
+   * Must run inside the transaction that holds the user row lock, so two
+   * concurrent grants for the same user are serialized. Only active
+   * assignments count. `replacedRoleId` is the assignment being rewritten, which
+   * no longer counts once the update is applied.
+   */
+  private async assertRoleExclusivity(
+    manager: EntityManager,
+    userId: string,
+    grantedRoleId: string,
+    replacedRoleId?: string,
+  ): Promise<void> {
+    const granted = await manager.findOneBy(Role, { id: grantedRoleId });
+    if (!granted) throw new NotFoundException('Rol no encontrado');
+    const held: { rol: string }[] = await manager.query(
+      `SELECT r.rol FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+       WHERE ur.user_id = $1 AND ur.estado = TRUE AND ur.role_id <> $2`,
+      [userId, replacedRoleId ?? grantedRoleId],
+    );
+    if (violatesRoleExclusivity([granted.rol, ...held.map(row => row.rol)])) {
+      throw new ConflictException(ROLE_EXCLUSIVITY_MESSAGE);
+    }
   }
 
   private async userEmail(manager: EntityManager, userId: string) {
