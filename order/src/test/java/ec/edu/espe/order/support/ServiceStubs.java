@@ -1,6 +1,7 @@
 package ec.edu.espe.order.support;
 
 import ec.edu.espe.order.client.ProductsClient;
+import ec.edu.espe.order.client.RequestIdInterceptor;
 import ec.edu.espe.order.client.UsersDirectoryClient;
 import ec.edu.espe.order.security.UsersClient;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -25,9 +26,11 @@ public class ServiceStubs {
 
 	public static final String PRODUCTS_SERVICE_TOKEN = "products-service-token-with-at-least-32-chars";
 
-	private final RestClient.Builder usersBuilder = RestClient.builder().baseUrl(USERS_URL);
+	private final RestClient.Builder usersBuilder = RestClient.builder().baseUrl(USERS_URL)
+			.requestInterceptor(new RequestIdInterceptor());
 
-	private final RestClient.Builder productsBuilder = RestClient.builder().baseUrl(PRODUCTS_URL);
+	private final RestClient.Builder productsBuilder = RestClient.builder().baseUrl(PRODUCTS_URL)
+			.requestInterceptor(new RequestIdInterceptor());
 
 	private final MockRestServiceServer usersServer = MockRestServiceServer.bindTo(usersBuilder)
 			.ignoreExpectOrder(true).build();
