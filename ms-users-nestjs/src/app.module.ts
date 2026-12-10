@@ -14,6 +14,8 @@ import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth/jwt-auth.guard.js';
 import { RolesGuard } from './auth/guards/roles/roles.guard.js';
 import { AppController } from './app.controller.js';
+import { createDataSource } from './database/create-data-source.js';
+import { migrations } from './database/migrations/index.js';
 
 @Module({
   imports: [
@@ -25,6 +27,7 @@ import { AppController } from './app.controller.js';
 
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
+      dataSourceFactory: async (options) => createDataSource(options!),
 
       useFactory: (config: ConfigService) => ({
         type: 'postgres',
@@ -41,6 +44,7 @@ import { AppController } from './app.controller.js';
          * el esquema.
          */
         synchronize: true,
+        migrations,
         retryAttempts: 5,
         retryDelay: 2000,
         logging: ['error'],
